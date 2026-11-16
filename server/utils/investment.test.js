@@ -151,6 +151,19 @@ describe('getInvestmentList', () => {
 		});
 	});
 
+	// 목록에는 있어도 시세를 아직 못 받은 종목 (2026-11-16 QQQ 첫 매수).
+	// 가격이 비면 평가액이 NaN 이 되어 계좌 잔액·순자산 합계가 0 으로 보였다.
+	test('목록에 있지만 가격이 없는 종목은 매입가로 평가한다', () => {
+		const transactions = [
+			{ investment: 'QQQ', activity: 'Buy', quantity: 30, price: 671.15, amount: 20134.5 }
+		];
+		const result = getInvestmentList([...allInvestments, { name: 'QQQ', googleSymbol: 'NASDAQ:QQQ' }], allTransactions, transactions);
+
+		expect(result[0]).toMatchObject({ name: 'QQQ', price: 671.15 });
+		expect(result[0].appraisedValue).toBeCloseTo(20134.5);
+		expect(getInvestmentBalance(result)).toBeCloseTo(20134.5);
+	});
+
 	test('should handle a complex mix of transactions for multiple stocks', () => {
 		const transactions = [
 			{ investment: 'AAPL', activity: 'Buy', quantity: 10, price: 150, amount: 1500 },

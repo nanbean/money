@@ -171,8 +171,13 @@ const _repriceAccounts = async () => {
 			let moved = false;
 			const investments = (account.investments || []).map(holding => {
 				// 시세에 없는 종목은 이전 가격을 유지한다. 0 으로 떨어뜨리면
-				// 상장폐지·이름 변경 한 건이 자산 총액을 깎는다.
-				const price = priceMap.has(holding.name) ? priceMap.get(holding.name) : holding.price;
+				// 상장폐지·이름 변경 한 건이 자산 총액을 깎는다. 목록에는 있어도
+				// 가격이 아직 없는 종목(처음 산 종목)도 같다 — undefined 를 쓰면
+				// 잔액이 NaN 이 된다 (2026-11-16 QQQ).
+				// 이미 가격 없이 저장된 보유분은 매입가로 메운다.
+				const listed = priceMap.get(holding.name);
+				const fallback = Number.isFinite(holding.price) ? holding.price : (holding.purchasedPrice || 0);
+				const price = Number.isFinite(listed) ? listed : fallback;
 				if (price !== holding.price) moved = true;
 				return { ...holding, price, appraisedValue: price * holding.quantity };
 			});

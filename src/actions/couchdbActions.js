@@ -289,7 +289,10 @@ const getInvestmentList = (allInvestments, allTransactions, transactions) => {
 	return investments.map(i => {
 		const investment = allInvestments.find(j => j.name === i.name);
 
-		if (investment) {
+		// 목록에는 있지만 시세를 아직 못 받은 종목(처음 산 종목)은 매입가로 평가한다.
+		// 가격이 비면 평가액이 NaN 이 되어 계좌 잔액이 null 로 저장되고, 그 계좌와
+		// 순자산 합계가 0 으로 보였다 (2026-11-16 QQQ 첫 매수). 다음 시세 갱신에 바뀐다.
+		if (investment && Number.isFinite(investment.price)) {
 			// update current price
 			return {
 				...i,

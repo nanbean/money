@@ -131,14 +131,18 @@ export function getAccountInvestmentPerformance (account, investment, price, inv
 			}
 		}
 	}
+	// 시세를 아직 못 받은 종목(처음 산 종목)은 평균 매입가로 평가한다. 가격이 비면
+	// 평가액·수익률이 NaN 이 되어 Holdings 와 계좌 합계(Market value)가 깨졌다
+	// (2026-11-16 QQQ 첫 매수). 다음 시세 갱신에 바뀐다.
+	const effectivePrice = Number.isFinite(price) ? price : meanPrice;
 	return {
 		name: investment,
-		price,
+		price: effectivePrice,
 		costBasis: meanPrice * remainQuantity,
-		marketValue: price * remainQuantity,
+		marketValue: effectivePrice * remainQuantity,
 		periodGain: periodGain + periodDiv + periodMiscExp,
 		periodDiv: periodDiv,
-		periodReturn: periodGain + periodDiv + periodMiscExp + (remainQuantity * (price - meanPrice)),
+		periodReturn: periodGain + periodDiv + periodMiscExp + (remainQuantity * (effectivePrice - meanPrice)),
 		quantity: remainQuantity
 	};
 }
@@ -189,7 +193,8 @@ export function getAccountPerformance (account, accountInvestments, allInvestmen
 			return getAccountInvestmentPerformance(
 				account,
 				j.name,
-				allInvestmentsPrice.find(k => k.name === j.name).price,
+				// 목록에 없는 종목도 있다 (상장폐지 등). 그때는 매입가로 평가된다.
+				allInvestmentsPrice.find(k => k.name === j.name)?.price,
 				allInvestmentsTransactions.filter(l => l.investment === j.name)
 			);
 		});

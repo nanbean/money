@@ -223,6 +223,25 @@ describe('accountService', () => {
 			expect(pouchdb.getAllTransactions).not.toHaveBeenCalled();
 		});
 
+		// 처음 산 종목은 목록에 이름만 있고 가격이 없다 (2026-11-16 QQQ).
+		test('목록에 있어도 가격이 없으면 잔액이 NaN 이 되지 않는다', async () => {
+			// Arrange: 이미 가격 없이 저장된 보유분.
+			accountsDB.list.mockResolvedValue({
+				rows: [{ doc: account({
+					investments: [{ name: 'QQQ', quantity: 30, purchasedPrice: 671.15, purchasedValue: 20134.5, gain: 0 }]
+				}) }]
+			});
+			stocks([{ name: 'QQQ', googleSymbol: 'NASDAQ:QQQ' }]);
+
+			// Act
+			await repriceAccounts();
+
+			// Assert
+			const doc = accountsDB.bulk.mock.calls[0][0].docs[0];
+			expect(doc.investments[0].price).toBe(671.15);
+			expect(doc.balance).toBeCloseTo(30 * 671.15 + 1000);
+		});
+
 		// 상장폐지·이름 변경 한 건이 자산 총액을 깎으면 안 된다.
 		test('시세에 없는 종목은 이전 가격을 유지한다', async () => {
 			// Arrange: AAA 는 시세에 없고 BBB 만 움직인다.
