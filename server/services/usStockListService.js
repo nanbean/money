@@ -4,6 +4,7 @@ const unzipper = require('unzipper');
 const iconv = require('iconv-lite');
 
 const stockDB = require('../db/stockDB');
+const { mergeStockList } = require('../utils/stockList');
 
 const KIS_CDN_BASE = 'https://new.real.download.dws.co.kr/common/master';
 
@@ -90,21 +91,8 @@ const updateUSStockList = async () => {
 		usDoc = { _id: 'us', data: [] };
 	}
 
-	// Preserve existing price/rate for stocks that already exist
-	const existingMap = {};
-	(usDoc.data || []).forEach(item => {
-		if (item.googleSymbol) {
-			existingMap[item.googleSymbol] = item;
-		}
-	});
-
-	const mergedData = newStocks.map(stock => {
-		const existing = existingMap[stock.googleSymbol];
-		if (existing) {
-			return { ...stock, price: existing.price, rate: existing.rate };
-		}
-		return stock;
-	});
+	// 기존 종목의 시세 필드(price·rate·prevClose·weeklyPrices 등)를 남긴다 (utils/stockList).
+	const mergedData = mergeStockList(newStocks, usDoc.data);
 
 	await stockDB.insertStock({
 		...usDoc,

@@ -4,6 +4,7 @@ const unzipper = require('unzipper');
 const iconv = require('iconv-lite');
 
 const stockDB = require('../db/stockDB');
+const { mergeStockList } = require('../utils/stockList');
 
 const KIS_CDN_BASE = 'https://new.real.download.dws.co.kr/common/master';
 
@@ -51,23 +52,6 @@ const parseKoreanMst = async (buffer, part2Length) => {
 	return stocks;
 };
 
-const mergeWithExisting = (newStocks, existingData) => {
-	const existingMap = {};
-	(existingData || []).forEach(item => {
-		if (item.googleSymbol) {
-			existingMap[item.googleSymbol] = item;
-		}
-	});
-
-	return newStocks.map(stock => {
-		const existing = existingMap[stock.googleSymbol];
-		if (existing) {
-			return { ...stock, price: existing.price, rate: existing.rate };
-		}
-		return stock;
-	});
-};
-
 const updateKRStockList = async () => {
 	console.log('updateKRStockList started');
 
@@ -97,8 +81,8 @@ const updateKRStockList = async () => {
 		kosdaqDoc = { _id: 'kosdaq', data: [] };
 	}
 
-	const mergedKospi = mergeWithExisting(kospiStocks, kospiDoc.data);
-	const mergedKosdaq = mergeWithExisting(kosdaqStocks, kosdaqDoc.data);
+	const mergedKospi = mergeStockList(kospiStocks, kospiDoc.data);
+	const mergedKosdaq = mergeStockList(kosdaqStocks, kosdaqDoc.data);
 
 	await Promise.all([
 		stockDB.insertStock({ ...kospiDoc, data: mergedKospi }),
