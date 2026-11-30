@@ -35,6 +35,11 @@ registerRoute(
 
     if (url.pathname.startsWith('/_')) {
       return false;
+    } // 서버 API 는 앱 화면(index.html)으로 바꿔치기하지 않는다. 주소창에서
+    // /api/updateUSStockList 를 열면 index.html 이 떠서 API 가 호출되지 않았다 (2026-11-30).
+
+    if (url.pathname.startsWith('/api/')) {
+      return false;
     } // If this looks like a URL for a resource, because it contains // a file extension, skip.
 
     if (url.pathname.match(fileExtensionRegexp)) {
