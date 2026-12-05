@@ -1,24 +1,31 @@
 import ArchitectureIcon from '@mui/icons-material/Architecture';
 import CardGiftcardIcon from '@mui/icons-material/CardGiftcard';
-import ReceiptIcon from '@mui/icons-material/Receipt';
+import BoltIcon from '@mui/icons-material/Bolt';
 import SchoolIcon from '@mui/icons-material/School';
 import DirectionsCarIcon from '@mui/icons-material/DirectionsCar';
 import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
-import CurrencyExchangeIcon from '@mui/icons-material/CurrencyExchange';
-import FaceRetouchingNaturalIcon from '@mui/icons-material/FaceRetouchingNatural';
-import SavingsIcon from '@mui/icons-material/Savings';
-import KitchenIcon from '@mui/icons-material/Kitchen';
 import AccountBalanceIcon from '@mui/icons-material/AccountBalance';
-import MonetizationOnIcon from '@mui/icons-material/MonetizationOn';
+import FaceRetouchingNaturalIcon from '@mui/icons-material/FaceRetouchingNatural';
+import ShieldIcon from '@mui/icons-material/Shield';
+import ShoppingCartIcon from '@mui/icons-material/ShoppingCart';
+import RequestQuoteIcon from '@mui/icons-material/RequestQuote';
+import CallMadeIcon from '@mui/icons-material/CallMade';
+import CallReceivedIcon from '@mui/icons-material/CallReceived';
 import RestaurantIcon from '@mui/icons-material/Restaurant';
 import ChildCareIcon from '@mui/icons-material/ChildCare';
 import LocalHospitalIcon from '@mui/icons-material/LocalHospital';
 import CheckroomIcon from '@mui/icons-material/Checkroom';
-import GolfCourseIcon from '@mui/icons-material/GolfCourse';
-import SmsIcon from '@mui/icons-material/Sms';
-import MoneyIcon from '@mui/icons-material/Money';
+import BeachAccessIcon from '@mui/icons-material/BeachAccess';
+import TheaterComedyIcon from '@mui/icons-material/TheaterComedy';
+import RedeemIcon from '@mui/icons-material/Redeem';
+import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
+import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutline';
+import HomeWorkIcon from '@mui/icons-material/HomeWork';
+import SmartphoneIcon from '@mui/icons-material/Smartphone';
+import WorkIcon from '@mui/icons-material/Work';
+import GroupsIcon from '@mui/icons-material/Groups';
 import SyncAltIcon from '@mui/icons-material/SyncAlt';
-import AttachMoneyIcon from '@mui/icons-material/AttachMoney';
+import PercentIcon from '@mui/icons-material/Percent';
 import VolunteerActivismIcon from '@mui/icons-material/VolunteerActivism';
 
 // Additional icons mapped from design handoff ICON_PALETTE (settings-editors.jsx)
@@ -70,7 +77,14 @@ import {
 	LEISURE_CATEGORY,
 	COMMUNICATION_CATEGORY,
 	FEE_CATEGORY,
-	FAMILY_CATEGORY
+	FAMILY_CATEGORY,
+	CULTURAL_LIFE_CATEGORY,
+	GIFT_RECEIVED_CATEGORY,
+	ETC_INCOME_CATEGORY,
+	REAL_ESTATE_INCOME_CATEGORY,
+	SALARY_CATEGORY,
+	CAPITAL_INCOME_CATEGORY,
+	MORTGAGE_CATEGORY
 } from '../constants';
 
 // Picker options — 22 default icons (mapped from getCategoryIcon below) plus 25
@@ -88,20 +102,28 @@ export const CATEGORY_ICON_OPTIONS = [
 	{ key: 'medical',       Icon: LocalHospitalIcon },
 	{ key: 'cloth',         Icon: CheckroomIcon },
 	{ key: 'beauty',        Icon: FaceRetouchingNaturalIcon },
-	{ key: 'household',     Icon: KitchenIcon },
+	{ key: 'household',     Icon: ShoppingCartIcon },
 	{ key: 'family',        Icon: VolunteerActivismIcon },
 	{ key: 'childCare',     Icon: ChildCareIcon },
-	{ key: 'leisure',       Icon: GolfCourseIcon },
+	{ key: 'leisure',       Icon: BeachAccessIcon },
+	{ key: 'culture',       Icon: TheaterComedyIcon },
+	{ key: 'giftReceived',  Icon: RedeemIcon },
+	{ key: 'etcIncome',     Icon: AddCircleOutlineIcon },
+	{ key: 'etcExpense',    Icon: RemoveCircleOutlineIcon },
+	{ key: 'realEstate',    Icon: HomeWorkIcon },
+	{ key: 'salary',        Icon: WorkIcon },
+	{ key: 'capitalIncome', Icon: TrendingUpIcon },
 	{ key: 'event',         Icon: CardGiftcardIcon },
-	{ key: 'communication', Icon: SmsIcon },
-	{ key: 'bill',          Icon: ReceiptIcon },
-	{ key: 'tax',           Icon: AccountBalanceIcon },
-	{ key: 'insurance',     Icon: SavingsIcon },
-	{ key: 'loanInterest',  Icon: CurrencyExchangeIcon },
-	{ key: 'commission',    Icon: AttachMoneyIcon },
-	{ key: 'fee',           Icon: MoneyIcon },
+	{ key: 'communication', Icon: SmartphoneIcon },
+	{ key: 'bill',          Icon: BoltIcon },
+	{ key: 'tax',           Icon: RequestQuoteIcon },
+	{ key: 'insurance',     Icon: ShieldIcon },
+	{ key: 'loanInterest',  Icon: AccountBalanceIcon },
+	{ key: 'commission',    Icon: PercentIcon },
+	{ key: 'fee',           Icon: GroupsIcon },
 	{ key: 'architecture',  Icon: ArchitectureIcon },
-	{ key: 'nonExpense',    Icon: MonetizationOnIcon },
+	{ key: 'nonExpense',    Icon: CallMadeIcon },
+	{ key: 'nonIncome',     Icon: CallReceivedIcon },
 	{ key: 'transfer',      Icon: SyncAltIcon },
 	{ key: 'other',         Icon: MoreHorizIcon },
 	// — Design handoff palette additions (Outlined variants) —
@@ -145,26 +167,33 @@ export function resolveCategoryIcon (name, pickedKey) {
 	switch (base) {
 	case ARCHITECTURE_CATEGORY: return ArchitectureIcon;
 	case EVENT_CATEGORY:        return CardGiftcardIcon;
-	case BILL_CATEGORY:         return ReceiptIcon;
+	case BILL_CATEGORY:         return BoltIcon;
 	case EDUCATION_CATEGORY:    return SchoolIcon;
 	case TRANSPORT_CATEGORY:    return DirectionsCarIcon;
-	case ETC_EXPENSE_CATEGORY:  return MoreHorizIcon;
-	case LOAN_INTEREST_CATEGORY: return CurrencyExchangeIcon;
+	case ETC_EXPENSE_CATEGORY:  return RemoveCircleOutlineIcon;
+	case LOAN_INTEREST_CATEGORY: return AccountBalanceIcon;
 	case BEAUTY_CATEGORY:       return FaceRetouchingNaturalIcon;
-	case INSURANCE_CATEGORY:    return SavingsIcon;
-	case HOUSEHOLD_GOODS_CATEGORY: return KitchenIcon;
-	case TAX_CATEGORY:          return AccountBalanceIcon;
-	case COMMISSION_CATEGORY:   return AttachMoneyIcon;
+	case INSURANCE_CATEGORY:    return ShieldIcon;
+	case HOUSEHOLD_GOODS_CATEGORY: return ShoppingCartIcon;
+	case TAX_CATEGORY:          return RequestQuoteIcon;
+	case COMMISSION_CATEGORY:   return PercentIcon;
 	case FOOD_CATEGORY:         return RestaurantIcon;
-	case NON_EXPENSE_CATEGORY:  return MonetizationOnIcon;
-	case NON_INCOME_CATEGORY:   return TrendingUpIcon;
+	case NON_EXPENSE_CATEGORY:  return CallMadeIcon;
+	case NON_INCOME_CATEGORY:   return CallReceivedIcon;
 	case CHILD_CARE_CATEGORY:   return ChildCareIcon;
 	case MEDICAL_CATEGORY:      return LocalHospitalIcon;
 	case CLOTH_CATEGORY:        return CheckroomIcon;
-	case LEISURE_CATEGORY:      return GolfCourseIcon;
-	case COMMUNICATION_CATEGORY: return SmsIcon;
-	case FEE_CATEGORY:          return MoneyIcon;
+	case LEISURE_CATEGORY:      return BeachAccessIcon;
+	case COMMUNICATION_CATEGORY: return SmartphoneIcon;
+	case FEE_CATEGORY:          return GroupsIcon;
 	case FAMILY_CATEGORY:       return VolunteerActivismIcon;
+	case CULTURAL_LIFE_CATEGORY: return TheaterComedyIcon;
+	case GIFT_RECEIVED_CATEGORY: return RedeemIcon;
+	case ETC_INCOME_CATEGORY:   return AddCircleOutlineIcon;
+	case REAL_ESTATE_INCOME_CATEGORY: return HomeWorkIcon;
+	case SALARY_CATEGORY:       return WorkIcon;
+	case CAPITAL_INCOME_CATEGORY: return TrendingUpIcon;
+	case MORTGAGE_CATEGORY:     return AccountBalanceIcon;
 	default:                    return MoreHorizIcon;
 	}
 }
