@@ -1014,6 +1014,9 @@ const parsers = [
 		}
 	},
 	{
+		// 본문에 날짜가 없어 받은 시각으로 날짜를 정한다. Amex 와 같은 이유로 서울
+		// 날짜를 쓴다 — 한국 복귀 후 미국 서부 시각으로 두면 한국 오전 결제가 하루
+		// 전 날짜로 기록된다. 아래 iOS 파서도 같다.
 		matcher: (body) => body.packageName.match(/com\.robinhood\.money/i),
 		parser: (body) => {
 			// 거래가 아닌 알림은 버리는 것을 명시한다. 그냥 빈 결과를 돌려주면
@@ -1026,7 +1029,7 @@ const parsers = [
 			let transaction = {};
 			if (body.title && dollorMatch) {
 				transaction = {
-					date: moment().tz('America/Los_Angeles').format('YYYY-MM-DD'),
+					date: moment().tz('Asia/Seoul').format('YYYY-MM-DD'),
 					amount: dollorMatch[1] * -1,
 					payee: body.title,
 					category: '분류없음'
@@ -1062,7 +1065,7 @@ const parsers = [
 			let transaction = {};
 			if (payee && dollorMatch) {
 				transaction = {
-					date: moment().tz('America/Los_Angeles').format('YYYY-MM-DD'),
+					date: moment().tz('Asia/Seoul').format('YYYY-MM-DD'),
 					amount: dollorMatch[1] * -1,
 					payee,
 					category: '분류없음'

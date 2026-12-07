@@ -2113,7 +2113,7 @@ describe('notification service', () => {
 					title: 'Metromile',
 					text: '$140.78 (+422 Points)'
 				};
-				const expectedDate = moment().tz('America/Los_Angeles').format('YYYY-MM-DD');
+				const expectedDate = moment().tz('Asia/Seoul').format('YYYY-MM-DD');
 
 				// Act
 				await addTransaction(body);
@@ -2143,6 +2143,20 @@ describe('notification service', () => {
 				expect(transactionService.addTransaction).not.toHaveBeenCalled();
 			});
 
+			// 한국 오전 결제는 미국 서부 날짜로 아직 전날이다. Amex 처럼 서울 날짜로 기록한다.
+			it('Robinhood 는 서울 날짜로 기록한다 (한국 12/06 오전 = 미국 서부 12/05 오후)', async () => {
+				// Arrange
+				jest.setSystemTime(new Date('2026-12-06T09:30:00+09:00'));
+
+				// Act
+				await addTransaction({ packageName: 'com.robinhood.money', title: 'Metromile', text: '$140.78 (+422 Points)' });
+				await addTransaction({ packageName: 'ios.Banking', title: 'Banking', text: 'Aliexpress\n$9.85 (+30 Points)' });
+
+				// Assert
+				expect(transactionService.addTransaction.mock.calls[0][0]).toMatchObject({ date: '2026-12-06', payee: 'Metromile' });
+				expect(transactionService.addTransaction.mock.calls[1][0]).toMatchObject({ date: '2026-12-06', payee: 'Aliexpress' });
+			});
+
 			describe('iOS Robinhood', () => {
 				it('실제 문구를 BoA 계좌로 기록한다', async () => {
 					// Arrange
@@ -2153,7 +2167,7 @@ describe('notification service', () => {
 						title: 'Banking',
 						text: 'Aliexpress\n$9.85 (+30 Points)'
 					};
-					const expectedDate = moment().tz('America/Los_Angeles').format('YYYY-MM-DD');
+					const expectedDate = moment().tz('Asia/Seoul').format('YYYY-MM-DD');
 
 					// Act
 					await addTransaction(body);
