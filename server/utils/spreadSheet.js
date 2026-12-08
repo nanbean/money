@@ -142,12 +142,8 @@ exports.getLifetimeFlowList = async (accounts) => {
 		}
 	};
 
-	// B. 주식수익률 3% → 6.5%
-	const stockReturnRow = bColumn.findIndex(i => i === '주식수익률') + 1;
-	if (stockReturnRow > 0) {
-		firstSheet.getCellByA1(`A${stockReturnRow}`).value = 0.065;
-		rateOverrides[`A${stockReturnRow}`] = 0.065;
-	}
+	// 주식수익률은 시트의 값을 그대로 쓴다. 예전에는 여기서 매번 0.065 로 덮어써서
+	// 시트에서 가정을 바꿔도 플래너를 열 때마다 되돌아갔다.
 
 	// 계정 처리
 	processAccount('키움증권', 'Invst', returnCells.stock, reminderIndex);
@@ -163,7 +159,10 @@ exports.getLifetimeFlowList = async (accounts) => {
 	const loanDebtRow            = getIndex('주택융자금(부채)') + 1;
 	const loanInterestExpenseRow = getIndex('주택융자금(이자)') + 1;
 	const loanRepayRow           = getIndex('주택융자금(상환)') + 1;
-	const minusLoanRowEarly      = getIndex('마이너스통장') + 1;  // cascade 전에 미리 계산
+	// 교직원공제회대출(2026-12-09)은 토지주택대출 일부를 갚은 돈이다 — 같은 투자를 받치는 빚이라
+	// 레버리지 잉여(투자 + 부채)를 볼 때 함께 뺀다. 행의 잔액 추이는 시트 수식(FV)이 계산한다.
+	const teacherDebtRow         = getIndex('교직원공제회대출(부채)') + 1;
+	const debtSumExpr = (col) => `${col}${loanDebtRow}` + (teacherDebtRow > 0 ? `+${col}${teacherDebtRow}` : '');
 	let   loanRateRow            = bColumn.findIndex(i => i === '주택융자금이자') + 1;
 
 	if (loanRateRow <= 0) {
@@ -174,6 +173,17 @@ exports.getLifetimeFlowList = async (accounts) => {
 		rateOverrides[`A${loanRateRow}`] = 0.0524;
 	}
 	const loanRateRef = `$A${loanRateRow}`;
+
+	// 부채 행 B열(현재 잔액)을 장부의 대출 계좌 잔액으로 맞춘다. 상환할 때마다 시트를 손으로
+	// 고치지 않도록. 계좌가 없거나 이름이 바뀌면 시트 값을 그대로 둔다.
+	const syncDebt = (row, accountName) => {
+		if (row <= 0) return;
+		const account = accountMap[accountName];
+		if (!account || account.type !== 'Oth L' || typeof account.balance !== 'number' || isNaN(account.balance)) return;
+		firstSheet.getCellByA1(`B${row}`).value = Math.min(0, account.balance);
+	};
+	syncDebt(loanDebtRow, '토지주택대출');
+	syncDebt(teacherDebtRow, '교직원공제회대출');
 
 	// 주택융자금(투자) B열: USStock 계좌 현재 잔액으로 업데이트
 	if (loanInvestRow > 0) {
@@ -197,19 +207,16 @@ exports.getLifetimeFlowList = async (accounts) => {
 		}
 	}
 
-	// 주택융자금(투자): 수익률로만 성장, 상환액은 지출(수입-지출)로 처리되므로 여기서 차감 안 함
-	// 레버리지 잉여분(투자>부채)으로 마이너스통장 상환만 적용
+	// 주택융자금(투자): 수익률로 성장, 상환액은 지출(수입-지출)로 처리되므로 여기서 차감 안 함.
+	// 적자 인출분은 아래 키움증권 cascade 에서 같은 해에 빼도록 수식을 다시 쓴다
+	// (키움증권 수식이 만들어진 뒤라야 그해 부족분을 알 수 있다). 여기서는 cascade 가
+	// 건너뛰는 경우를 위한 기본값 — 성장만.
 	if (loanInvestRow > 0) {
 		for (let j = 1; j < colIndex.length; j++) {
 			const factorExpr   = `IF(YEAR(TODAY())=${colIndex[j]}$1-1,(12-MONTH(TODAY()))/12,1)`;
 			const prevRef      = `${colIndex[j-1]}${loanInvestRow}`;
-			const prevDebtRef  = `${colIndex[j-1]}${loanDebtRow}`;
-			const prevMinusRef = `${colIndex[j-1]}${minusLoanRowEarly}`;
-			const minusRepayExpr = (minusLoanRowEarly > 0 && loanDebtRow > 0)
-				? `MIN(MAX(0,${prevRef}+${prevDebtRef}),MAX(0,-${prevMinusRef}))`
-				: '0';
 			firstSheet.getCellByA1(`${colIndex[j]}${loanInvestRow}`).formula =
-				`=MAX(0,${prevRef}+${prevRef}*(${returnCells.stock}*${factorExpr})-${minusRepayExpr})`;
+				`=MAX(0,${prevRef}+${prevRef}*(${returnCells.stock}*${factorExpr}))`;
 		}
 	}
 
@@ -257,13 +264,18 @@ exports.getLifetimeFlowList = async (accounts) => {
 			const factorExpr = `IF(YEAR(TODAY())=${colIndex[j]}$1-1,(12-MONTH(TODAY()))/12,1)`;
 			const kiwoomBody   = kiwoomFormula.replace(/^=/, '');
 			const prevMinusRef = `${colIndex[j - 1]}${minusLoanRow}`;
-			// available = 키움증권 자연값 + 대출잔액*(1+이자율*factor) + 레버리지 잉여 상환분
-			let availableExpr = `${kiwoomBody}+${prevMinusRef}*(1+${minusRateRef}*${factorExpr})`;
+			// 투자 인출 전 잔액 = 키움증권 자연값 + 대출잔액*(1+이자율*factor)
+			const preDrawExpr = `${kiwoomBody}+${prevMinusRef}*(1+${minusRateRef}*${factorExpr})`;
+			let availableExpr = preDrawExpr;
 			if (loanInvestRow > 0 && loanDebtRow > 0) {
-				const prevInvRef  = `${colIndex[j-1]}${loanInvestRow}`;
-				const prevDebtRef = `${colIndex[j-1]}${loanDebtRow}`;
-				const minusRepayExpr = `MIN(MAX(0,${prevInvRef}+${prevDebtRef}),MAX(0,-${prevMinusRef}))`;
-				availableExpr += `+${minusRepayExpr}`;
+				// 적자는 그해 바로 주택융자금(투자)에서 꺼내 메운다. 예전에는 일단 마이너스통장을
+				// 쓰고 다음 해에 투자 잉여로 갚아서, 투자 자산이 10억을 넘는 해에도 매년 빚이
+				// 남아 보였다. 꺼낼 수 있는 한도는 부채를 받치고 남는 레버리지 잉여(투자+부채)다.
+				const prevInvRef = `${colIndex[j-1]}${loanInvestRow}`;
+				const drawExpr = `MIN(MAX(0,${prevInvRef}+${debtSumExpr(colIndex[j-1])}),MAX(0,-(${preDrawExpr})))`;
+				availableExpr += `+${drawExpr}`;
+				firstSheet.getCellByA1(`${colIndex[j]}${loanInvestRow}`).formula =
+					`=MAX(0,${prevInvRef}+${prevInvRef}*(${returnCells.stock}*${factorExpr})-${drawExpr})`;
 			}
 			kiwoomCell.formula = `=MAX(0,${availableExpr})`;
 			minusCell.formula = `=MIN(0,${availableExpr})`;
