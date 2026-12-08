@@ -253,6 +253,17 @@ exports.getLifetimeFlowList = async (accounts) => {
 	}
 	const minusRateRef = `$A${minusRateRow}`;
 
+	// 투자가 바닥난 뒤의 적자는 마이너스통장보다 먼저 연금저축에서 꺼낸다(배우자 계좌부터).
+	// 한도(연 1,500만)를 넘기면 그해 그 사람의 연금 전체가 종합 세율(16.5%)로 과세되므로,
+	// 꺼낸 돈의 16.5%와 정규 인출분의 세율 차이(종합 세율 - 기존 세금행)를 함께 뺀다.
+	const pensionTaxRateRow = bColumn.findIndex(i => i === 'IRP연금 종합 세율') + 1;
+	const pensionFallbacks = pensionTaxRateRow > 0 ? [
+		{ account: '오은미연금저축', withdrawRows: [indices.irpOEMExpense, indices.oemPensionSavingExpense], taxRow: getIndex('오은미연금세금') + 1 },
+		{ account: '연금저축', withdrawRows: [indices.irpExpense, indices.pensionSavingExpense], taxRow: getIndex('김정심연금세금') + 1 }
+	].map(p => ({ ...p, row: getIndex(p.account) + 1 }))
+		.filter(p => p.row > 0 && p.taxRow > 0 && p.withdrawRows.every(r => r > 0)) : [];
+	const pensionTaxRef = `$A${pensionTaxRateRow}`;
+
 	const kiwoomRow = aColumn.findIndex(i => i === '키움증권') + 1;
 	if (kiwoomRow > 0 && minusLoanRow > 0) {
 		firstSheet.getCellByA1(`B${minusLoanRow}`).value = 0;
@@ -276,6 +287,19 @@ exports.getLifetimeFlowList = async (accounts) => {
 				availableExpr += `+${drawExpr}`;
 				firstSheet.getCellByA1(`${colIndex[j]}${loanInvestRow}`).formula =
 					`=MAX(0,${prevInvRef}+${prevInvRef}*(${returnCells.stock}*${factorExpr})-${drawExpr})`;
+			}
+			const col = colIndex[j];
+			for (const p of pensionFallbacks) {
+				const pensionCell = firstSheet.getCellByA1(`${col}${p.row}`);
+				const raw = pensionCell._draftData?.value;
+				const baseBody = typeof raw === 'string' ? raw.replace(/^=/, '') : String(raw || 0);
+				const incExpr = `((${p.withdrawRows.map(r => `${col}${r}`).join('+')})*${pensionTaxRef}-${col}${p.taxRow})`;
+				const needExpr = `MAX(0,-(${availableExpr}))`;
+				const grossExpr = `IF(${needExpr}>0,MIN(MAX(0,${baseBody}),(${needExpr}+${incExpr})/(1-${pensionTaxRef})),0)`;
+				pensionCell.formula = `=${baseBody}-${grossExpr}`;
+				// 꺼낸 금액 = 기본 잔액 - 새 잔액 (같은 식을 다시 펼치지 않도록 셀을 참조)
+				const drawnExpr = `(${baseBody}-${col}${p.row})`;
+				availableExpr += `+IF(${drawnExpr}>0,${drawnExpr}*(1-${pensionTaxRef})-${incExpr},0)`;
 			}
 			kiwoomCell.formula = `=MAX(0,${availableExpr})`;
 			minusCell.formula = `=MIN(0,${availableExpr})`;
