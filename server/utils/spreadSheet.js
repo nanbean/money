@@ -162,7 +162,6 @@ exports.getLifetimeFlowList = async (accounts) => {
 	// 교직원공제회대출(2026-12-09)은 토지주택대출 일부를 갚은 돈이다 — 같은 투자를 받치는 빚이라
 	// 레버리지 잉여(투자 + 부채)를 볼 때 함께 뺀다. 행의 잔액 추이는 시트 수식(FV)이 계산한다.
 	const teacherDebtRow         = getIndex('교직원공제회대출(부채)') + 1;
-	const debtSumExpr = (col) => `${col}${loanDebtRow}` + (teacherDebtRow > 0 ? `+${col}${teacherDebtRow}` : '');
 	let   loanRateRow            = bColumn.findIndex(i => i === '주택융자금이자') + 1;
 
 	if (loanRateRow <= 0) {
@@ -281,9 +280,10 @@ exports.getLifetimeFlowList = async (accounts) => {
 			if (loanInvestRow > 0 && loanDebtRow > 0) {
 				// 적자는 그해 바로 주택융자금(투자)에서 꺼내 메운다. 예전에는 일단 마이너스통장을
 				// 쓰고 다음 해에 투자 잉여로 갚아서, 투자 자산이 10억을 넘는 해에도 매년 빚이
-				// 남아 보였다. 꺼낼 수 있는 한도는 부채를 받치고 남는 레버리지 잉여(투자+부채)다.
+				// 남아 보였다. 투자 전액을 꺼낼 수 있다. 한도를 레버리지 잉여(투자+부채)로 묶으면
+				// 투자가 부채보다 적은 해에 투자를 두고 연금저축을 16.5% 세금으로 먼저 꺼냈다.
 				const prevInvRef = `${colIndex[j-1]}${loanInvestRow}`;
-				const drawExpr = `MIN(MAX(0,${prevInvRef}+${debtSumExpr(colIndex[j-1])}),MAX(0,-(${preDrawExpr})))`;
+				const drawExpr = `MIN(MAX(0,${prevInvRef}),MAX(0,-(${preDrawExpr})))`;
 				availableExpr += `+${drawExpr}`;
 				firstSheet.getCellByA1(`${colIndex[j]}${loanInvestRow}`).formula =
 					`=MAX(0,${prevInvRef}+${prevInvRef}*(${returnCells.stock}*${factorExpr})-${drawExpr})`;
