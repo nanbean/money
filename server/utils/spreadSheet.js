@@ -154,13 +154,39 @@ exports.getLifetimeFlowList = async (accounts) => {
 	processAccount('IRP오은미', 'Invst', returnCells.irpOEM, indices.irpOEMSaving, indices.irpOEMExpense);
 	processAccount('오은미연금저축', 'Invst', returnCells.oemPensionSaving, indices.oemPensionSaving, indices.oemPensionSavingExpense);
 
+	// 연금 인출은 사람별 개시 연도 셀부터 시작한다. 예전에는 칸마다 수식이 있거나 0이 들어 있어
+	// 시작 해가 칸 단위로 굳어 있었고, 손으로 고친 칸이 섞여 인출이 끊겼다 다시 시작하기도 했다.
+	// 한 사람의 연 1,500만 한도는 IRP부터 채우고 남는 만큼 연금저축에서 꺼낸다. 끝나는 해는 잔액이 정한다.
+	// (processAccount 가 위에서 이 행들의 값을 읽으므로 수식은 그 뒤에 쓴다.)
+	const PENSION_CAP = 15000000;
+	const pensionPlans = [
+		{ startLabel: '김정심연금개시', irp: [indices.irpExpense, 'IRP', returnCells.irp], saving: [indices.pensionSavingExpense, '연금저축', returnCells.pensionSaving] },
+		{ startLabel: '오은미연금개시', irp: [indices.irpOEMExpense, 'IRP오은미', returnCells.irpOEM], saving: [indices.oemPensionSavingExpense, '오은미연금저축', returnCells.oemPensionSaving] }
+	];
+	for (const plan of pensionPlans) {
+		const startRow = bColumn.findIndex(i => i === plan.startLabel) + 1;
+		const [irpRow, irpAccount, irpRate] = plan.irp;
+		const [savingRow, savingAccount, savingRate] = plan.saving;
+		const irpBalRow = getIndex(irpAccount) + 1;
+		const savingBalRow = getIndex(savingAccount) + 1;
+		if (startRow <= 0 || irpRow <= 0 || savingRow <= 0 || irpBalRow <= 0 || savingBalRow <= 0) continue;
+		for (let j = 1; j < colIndex.length; j++) {
+			const col = colIndex[j];
+			const prev = colIndex[j - 1];
+			const started = `${col}$1>=$A$${startRow}`;
+			firstSheet.getCellByA1(`${col}${irpRow}`).formula =
+				`=IF(${started},MAX(0,MIN(${PENSION_CAP},${prev}${irpBalRow}*(1+${irpRate}))),0)`;
+			firstSheet.getCellByA1(`${col}${savingRow}`).formula =
+				`=IF(${started},MAX(0,MIN(${PENSION_CAP}-${col}${irpRow},${prev}${savingBalRow}*(1+${savingRate}))),0)`;
+		}
+	}
+
 	// 주택융자금 투자 (Snaptrade US 포트폴리오 현재값으로 B열 업데이트)
 	const loanInvestRow          = getIndex('주택융자금(투자)') + 1;
 	const loanDebtRow            = getIndex('주택융자금(부채)') + 1;
 	const loanInterestExpenseRow = getIndex('주택융자금(이자)') + 1;
 	const loanRepayRow           = getIndex('주택융자금(상환)') + 1;
-	// 교직원공제회대출(2026-12-09)은 토지주택대출 일부를 갚은 돈이다 — 같은 투자를 받치는 빚이라
-	// 레버리지 잉여(투자 + 부채)를 볼 때 함께 뺀다. 행의 잔액 추이는 시트 수식(FV)이 계산한다.
+	// 교직원공제회대출(2026-12-09)은 토지주택대출 일부를 갚은 돈이다. 행의 잔액 추이는 시트 수식(FV)이 계산한다.
 	const teacherDebtRow         = getIndex('교직원공제회대출(부채)') + 1;
 	let   loanRateRow            = bColumn.findIndex(i => i === '주택융자금이자') + 1;
 
@@ -384,4 +410,83 @@ exports.getLifetimeFlowList = async (accounts) => {
 	console.log('cells updated');
 
 	return { data: resultData, events };
+};
+// 연금 개시 연도 셀(김정심연금개시·오은미연금개시)을 바꿔 가며 2072년 자산이 더 커지는
+// 조합으로 옮긴다. 시세가 바뀌면 최적 연도도 움직이는데, 사람이
+// 기억해서 다시 맞추기 어렵다. 셀 두 개만 바꾸면 시트가 다시 계산하므로 한 번에 2초 남짓, 전체 1~2분이다.
+// 조금 나아지는 정도(MIN_GAIN 이하)로는 옮기지 않는다 — 시세 잡음에 연도가 오락가락하지 않게.
+const PENSION_START_BOUNDS = { 김정심연금개시: [2033, 2048], 오은미연금개시: [2037, 2050] };
+const PENSION_START_MIN_GAIN = 5000000;
+const PENSION_START_MAX_EVALS = 70;
+
+exports.optimizePensionStart = async () => {
+	await doc.useServiceAccountAuth({
+		client_email: config.key.client_email,
+		private_key: config.key.private_key
+	});
+	await doc.loadInfo();
+	const sheet = doc.sheetsByIndex[0];
+	await sheet.loadCells('B1:B150');
+	const labels = Object.keys(PENSION_START_BOUNDS);
+	const rows = labels.map(label => {
+		for (let r = 1; r <= 150; r++) if (sheet.getCellByA1(`B${r}`).value === label) return r;
+		return 0;
+	});
+	if (rows.some(r => r <= 0)) return { skipped: 'start-year cells not found' };
+	const endCell = 'AV74';
+	const ranges = [...rows.map(r => `A${r}`), endCell];
+
+	const read = async () => {
+		sheet.resetLocalCache(true);
+		await sheet.loadCells(ranges);
+	};
+	await read();
+	const original = rows.map(r => sheet.getCellByA1(`A${r}`).value);
+	if (original.some(v => typeof v !== 'number')) return { skipped: 'start-year cells are not numbers' };
+
+	const cache = new Map();
+	let evals = 0;
+	const evaluate = async (years) => {
+		const key = years.join('/');
+		if (cache.has(key)) return cache.get(key);
+		rows.forEach((r, i) => { sheet.getCellByA1(`A${r}`).value = years[i]; });
+		await sheet.saveUpdatedCells();
+		await read();
+		const value = sheet.getCellByA1(endCell).value;
+		evals++;
+		cache.set(key, value);
+		return value;
+	};
+
+	let best = original;
+	let bestValue = await evaluate(best);
+	const startValue = bestValue;
+	// 한 사람씩 전 구간을 훑는다(다른 사람 연도는 고정). 한 해씩만 옮기면 국소 최적에 갇혔다
+	// (2043/2045 에서 출발해 2044/2044 에 멈췄는데 2043/2041 이 더 컸다).
+	for (let round = 0; round < 2; round++) {
+		let moved = false;
+		for (let i = 0; i < best.length; i++) {
+			const [lo, hi] = PENSION_START_BOUNDS[labels[i]];
+			let candidate = null;
+			let candidateValue = bestValue;
+			for (let year = lo; year <= hi && evals < PENSION_START_MAX_EVALS; year++) {
+				const next = [...best];
+				next[i] = year;
+				const value = await evaluate(next);
+				if (value > candidateValue) { candidate = next; candidateValue = value; }
+			}
+			if (candidate && candidateValue - bestValue > PENSION_START_MIN_GAIN) {
+				best = candidate;
+				bestValue = candidateValue;
+				moved = true;
+			}
+		}
+		if (!moved) break;
+	}
+
+	// 마지막으로 계산한 조합이 아니라 고른 조합을 남긴다
+	rows.forEach((r, i) => { sheet.getCellByA1(`A${r}`).value = best[i]; });
+	await sheet.saveUpdatedCells();
+	const changed = best.some((v, i) => v !== original[i]);
+	return { changed, from: original, to: best, before: startValue, after: bestValue, evals };
 };

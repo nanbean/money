@@ -12,6 +12,9 @@ const { getBalance, isInvestmentCash, invstAccountNameFor } = require('../utils/
 const { getExchangeRate } = require('./settingService');
 const { getAllAccounts } = require('./accountService');
 
+// 연금 개시 연도 최적화는 하루 한 번만 (시트 계산을 여러 번 돌리므로). 재시작하면 그날 한 번 더 돌 뿐이다.
+let pensionStartOptimizedOn = null;
+
 const _updateLifeTimePlanner = async () => {
 	console.time('updateLifeTimePlanner');
 	console.log('updateLifeTimePlanner start', moment().tz('America/Los_Angeles').format('YYYY-MM-DD HH:mm:ss'));
@@ -20,7 +23,20 @@ const _updateLifeTimePlanner = async () => {
 			reportDB.getReport('lifetimeplanner').catch(err => { console.log(err); return null; }),
 			getAllAccounts()
 		]);
-		const { data, events } = await spreadSheet.getLifetimeFlowList(accounts);
+		let { data, events } = await spreadSheet.getLifetimeFlowList(accounts);
+
+		const today = moment().tz('Asia/Seoul').format('YYYY-MM-DD');
+		if (pensionStartOptimizedOn !== today) {
+			pensionStartOptimizedOn = today;
+			try {
+				const result = await spreadSheet.optimizePensionStart();
+				console.log('optimizePensionStart', JSON.stringify(result));
+				// 개시 연도가 바뀌면 시트 결과가 달라졌으므로 다시 읽는다
+				if (result.changed) ({ data, events } = await spreadSheet.getLifetimeFlowList(accounts));
+			} catch (err) {
+				console.error('optimizePensionStart failed', err);
+			}
+		}
 
 		// 변경 감지: 데이터/이벤트가 달라진 경우만 CouchDB 업데이트
 		const dataChanged = !oldLifeTimePlanner?.data ||
