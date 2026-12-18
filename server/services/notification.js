@@ -635,11 +635,33 @@ const parsers = [
 			);
 			if (card) {
 				const [, cardNumber, kind, amountText, dateText, payee] = card;
-				// 취소는 거래를 만들지 않는다 — 안드로이드 파서 주석 참고.
-				if (kind === '취소') return {};
-
 				const account = ACCOUNT_BY_CARD[cardNumber];
 				if (!account) return {};
+
+				// 취소는 거래를 만들지 않는다 — 안드로이드 파서 주석 참고.
+				// 대신 부분취소처럼 원거래 후보를 알린다. 빈 결과를 돌려주면
+				// ⚠️ 'Failed to parse' 로 떨어져 파서 고장과 구분되지 않는다
+				// (2026-12-14 22:00 쿠팡 32,600 취소가 그랬다).
+				if (kind === '취소') {
+					// 이용일은 지난 날짜다. 연초에 지난해 12월 이용건 취소가 오면
+					// MM/DD 파싱이 올해 12월로 떨어지므로 한 해를 뺀다.
+					const used = moment(dateText, 'MM/DD');
+					if (used.diff(moment(), 'days') > 180) {
+						used.subtract(1, 'year');
+					}
+
+					return {
+						options: {
+							cancellation: {
+								account,
+								merchant: payee.trim(),
+								usedDate: used.format('YYYY-MM-DD'),
+								amount: parseInt(amountText.replace(/[^0-9]/g, ''), 10),
+								kind
+							}
+						}
+					};
+				}
 
 				return {
 					account,
@@ -1418,6 +1440,13 @@ exports.addTransaction = async function (rawBody) {
 	const parser = parsers[parserIndex];
 
 	if (!parser) {
+		// 파서가 없어도 금액이 없으면 거래가 아니다 — 안내문이다. 카카오톡 삼성카드의
+		// '포인트 소멸 예정 안내'(2026-12-18)가 'Failed to find parser' ⚠️ 를 띄웠다.
+		// 아래 no-amount 와 같은 규칙이다.
+		if (!hasMonetaryAmount(body.text)) {
+			logNotification('skipped', { packageName: body.packageName, reason: 'no-amount', parserIndex });
+			return false;
+		}
 		logNotification('no-parser', { packageName: body.packageName });
 		await messaging.sendNotification('⚠️ Transaction', 'Failed to find parser', 'receipt');
 		return false;

@@ -449,7 +449,7 @@ describe('notification service', () => {
 
 				it('파서가 없으면 no-parser 를 남긴다', async () => {
 					// Act
-					const lines = await capture({ packageName: 'com.unknown.app', text: '알 수 없는 알림' });
+					const lines = await capture({ packageName: 'com.unknown.app', text: '알 수 없는 알림 12,000원' });
 
 					// Assert
 					expect(lines.some((l) => l.includes('[notify] no-parser'))).toBe(true);
@@ -1814,6 +1814,46 @@ describe('notification service', () => {
 				expect(transactionService.addTransaction).not.toHaveBeenCalled();
 			});
 
+			// 2026-12-14 22:00 실측 원문. 취소인데 ⚠️ 'Failed to parse' 가 떴다.
+			// 21:59 에 들어온 같은 금액 승인을 후보로 알려야 한다.
+			describe('ios.KBPay 한 줄 형식 취소', () => {
+				const REAL = '\nKB국민카드0089취소 오*미님 32,600원 일시불 12/14 22:00 쿠팡(쿠페이) 누적993,995원';
+				const APPROVED = {
+					_id: '2026-12-14:KB카드오은미:aaaa',
+					date: '2026-12-14',
+					accountId: 'account:CCard:KB카드오은미',
+					amount: -32600,
+					payee: '쿠팡(쿠페이)'
+				};
+
+				beforeEach(() => {
+					jest.setSystemTime(new Date('2026-12-14T22:00:20+09:00'));
+					transactionService.getAllTransactions.mockResolvedValue([APPROVED]);
+				});
+
+				it('⚠️ 대신 취소 후보를 알린다', async () => {
+					// Act
+					const result = await addTransaction({ packageName: 'ios.KBPay', text: REAL });
+
+					// Assert
+					expect(result).toBe(false);
+					expect(transactionService.addTransaction).not.toHaveBeenCalled();
+					const [title, text] = messaging.sendNotification.mock.calls[0];
+					expect(title).toBe('🔁 취소 확인 필요');
+					expect(text).toContain('KB카드오은미 · 취소 32,600원');
+					expect(text).toContain('후보 1건');
+					expect(text).toContain('-32,600 → 0');
+				});
+
+				it('모르는 카드번호면 후보를 찾지 않는다', async () => {
+					// Act
+					await addTransaction({ packageName: 'ios.KBPay', text: REAL.replace('0089', '9999') });
+
+					// Assert
+					expect(transactionService.getAllTransactions).not.toHaveBeenCalled();
+				});
+			});
+
 			// 승인은 그대로 음수여야 한다 — 부호 판정이 첫 줄만 본다는 것을 고정한다.
 			it('should keep an Android KB card approval negative', async () => {
 				// Arrange
@@ -2479,11 +2519,26 @@ describe('notification service', () => {
 			});
 		});
 
+		// 2026-12-18 실측. 파서가 없고 금액도 없는 안내문은 ⚠️ 없이 버린다.
+		it('파서가 없어도 금액 없는 안내문은 푸시 없이 버린다', async () => {
+			const body = {
+				packageName: 'ios.KakaoTalk.SamsungCard',
+				title: 'SansungCard',
+				text: '삼성카드\n[삼성카드] 포인트 소멸 예정 안내\n\n김*심회원님께서 보유하신 포인트가 아래와 같이 소멸될 예정임을 알려 드립니다.\n\n■ 유효기간 만료월 및 소멸 예정 포인트\n2027년 5월: 보너스포인트 3P\n \n\n■ 포인트 조회 바로가기\nhttp://q.samsungcard.com/point\n\n* 신용/체크카드 회원약관, 포인트 이용기준 등에 의거하여 보유 포인트 소멸'
+			};
+
+			const result = await addTransaction(body);
+
+			expect(result).toBe(false);
+			expect(transactionService.addTransaction).not.toHaveBeenCalled();
+			expect(messaging.sendNotification).not.toHaveBeenCalled();
+		});
+
 		it('should return false and send a failure notification if parsing fails', async () => {
 			// Arrange
 			const body = {
 				packageName: 'some.app',
-				text: 'This is an unparseable message'
+				text: 'This is an unparseable message 12,000원'
 			};
 
 			// Act
