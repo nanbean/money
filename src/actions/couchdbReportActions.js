@@ -45,7 +45,8 @@ export const getLifetimeFlowAction = () => {
 			type: SET_LIFETIME_PLANNER_FLOW,
 			payload: {
 				data: lifetimeplanner.data || [],
-				events: lifetimeplanner.events || []
+				events: lifetimeplanner.events || [],
+				assumptions: lifetimeplanner.assumptions || null
 			}
 		});
 	};

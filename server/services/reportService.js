@@ -23,7 +23,7 @@ const _updateLifeTimePlanner = async () => {
 			reportDB.getReport('lifetimeplanner').catch(err => { console.log(err); return null; }),
 			getAllAccounts()
 		]);
-		let { data, events } = await spreadSheet.getLifetimeFlowList(accounts);
+		let { data, events, assumptions } = await spreadSheet.getLifetimeFlowList(accounts);
 
 		const today = moment().tz('Asia/Seoul').format('YYYY-MM-DD');
 		if (pensionStartOptimizedOn !== today) {
@@ -32,17 +32,16 @@ const _updateLifeTimePlanner = async () => {
 				const result = await spreadSheet.optimizePensionStart();
 				console.log('optimizePensionStart', JSON.stringify(result));
 				// 개시 연도가 바뀌면 시트 결과가 달라졌으므로 다시 읽는다
-				if (result.changed) ({ data, events } = await spreadSheet.getLifetimeFlowList(accounts));
+				if (result.changed) ({ data, events, assumptions } = await spreadSheet.getLifetimeFlowList(accounts));
 			} catch (err) {
 				console.error('optimizePensionStart failed', err);
 			}
 		}
 
-		// 변경 감지: 데이터/이벤트가 달라진 경우만 CouchDB 업데이트
-		const dataChanged = !oldLifeTimePlanner?.data ||
-			oldLifeTimePlanner.data[0]?.amount !== data[0]?.amount ||
-			oldLifeTimePlanner.data[0]?.netFlow !== data[0]?.netFlow ||
-			oldLifeTimePlanner.data[data.length - 1]?.amount !== data[data.length - 1]?.amount;
+		// 변경 감지: 데이터/이벤트/가정이 달라진 경우만 CouchDB 업데이트. 연도별 항목 구성까지 비교한다
+		// (예전에는 첫·마지막 해 숫자만 봐서 중간 해만 바뀐 결과는 저장되지 않았다).
+		const dataChanged = JSON.stringify(oldLifeTimePlanner?.data) !== JSON.stringify(data) ||
+			JSON.stringify(oldLifeTimePlanner?.assumptions) !== JSON.stringify(assumptions);
 		const eventsChanged = JSON.stringify(oldLifeTimePlanner?.events) !== JSON.stringify(events);
 
 		if (!dataChanged && !eventsChanged) {
@@ -54,7 +53,8 @@ const _updateLifeTimePlanner = async () => {
 			_id: 'lifetimeplanner',
 			date: new Date(),
 			data,
-			events
+			events,
+			assumptions
 		};
 
 		if (oldLifeTimePlanner) {

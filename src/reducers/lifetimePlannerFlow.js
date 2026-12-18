@@ -1,6 +1,6 @@
 import * as actions from '../actions/actionTypes';
 
-const initialState = { data: [], events: [] };
+const initialState = { data: [], events: [], assumptions: null };
 
 export default function lifetimePlannerFlow (state = initialState, action) {
 	switch (action.type) {

@@ -385,31 +385,114 @@ exports.getLifetimeFlowList = async (accounts) => {
 
 	console.log(`[events] total ${events.length} events`);
 
-	// 수입-지출(netFlow) 추출
-	const netFlowList = colIndex.map(col => firstSheet.getCellByA1(`${col}${netFlowIndex}`).value);
-
 	// 한 번에 모든 셀 저장
 	await firstSheet.saveUpdatedCells();
 
-	await firstSheet.loadCells([`B${netAssetIndex}:${colIndex[colIndex.length - 1]}${netAssetInflationIndex}`]);
+	// 저장 뒤의 계산 결과를 다시 읽는다. 예전에는 netFlow 를 저장 전에 읽어서 한 번 늦은 값이었다.
+	const lastCol = colIndex[colIndex.length - 1];
+	firstSheet.resetLocalCache(true);
+	await firstSheet.loadCells([`A1:${lastCol}${maxRow}`]);
+	const cellValue = (a1) => firstSheet.getCellByA1(a1).value;
+	const num = (a1) => {
+		const v = cellValue(a1);
+		return typeof v === 'number' && Number.isFinite(v) ? v : 0;
+	};
 
-	// 최종 데이터 수집
-	const flowList = colIndex.map(col => firstSheet.getCellByA1(`${col}${netAssetIndex}`).value);
-	const flowInflationList = colIndex.map(col => firstSheet.getCellByA1(`${col}${netAssetInflationIndex}`).value);
+	const flowList = colIndex.map(col => cellValue(`${col}${netAssetIndex}`));
+	const flowInflationList = colIndex.map(col => cellValue(`${col}${netAssetInflationIndex}`));
+	const netFlowList = colIndex.map(col => cellValue(`${col}${netFlowIndex}`));
+
+	// 수입·지출·자산 합계 행의 SUM 수식에서 그 합계에 들어가는 행을 읽는다
+	// (행을 끼워 넣어도 수식은 시트가 고쳐 주므로 행 번호를 코드에 박지 않는다).
+	const rowsInSum = (row) => {
+		const formula = firstSheet.getCellByA1(`C${row}`).formula || '';
+		const rows = new Set();
+		for (const m of formula.matchAll(/[A-Z]+(\d+)(?::[A-Z]+(\d+))?/g)) {
+			const from = Number(m[1]);
+			const to = m[2] ? Number(m[2]) : from;
+			for (let r = from; r <= to; r++) rows.add(r);
+		}
+		return [...rows].filter(r => aColumn[r - 1]);
+	};
+	const classify = {
+		income: (label) => {
+			if (/Salary|성과급|실업급여/.test(label)) return 'salary';
+			if (/^(국민연금|공무원연금)$/.test(label)) return 'publicPension';
+			if (/연금/.test(label)) return 'privatePension';
+			if (/퇴직금/.test(label)) return 'lumpSum';
+			return 'other';
+		},
+		expense: (label) => {
+			if (/요양비/.test(label)) return 'care';
+			if (/의료비/.test(label)) return 'medical';
+			if (/학원비|대학/.test(label)) return 'education';
+			if (/주택융자금|대출|할부/.test(label)) return 'debt';
+			if (/세금|재산세|보험|기여금|교보생명/.test(label)) return 'taxIns';
+			return 'living';
+		},
+		assets: (label) => {
+			if (/부채|마이너스통장/.test(label)) return 'debt';
+			if (/IRP|연금/.test(label)) return 'pension';
+			return 'invest';
+		}
+	};
+	const sections = {
+		income: rowsInSum(getIndex('수입') + 1),
+		expense: rowsInSum(getIndex('지출') + 1),
+		assets: rowsInSum(netAssetIndex)
+	};
+
+	const paramValue = (label) => {
+		const row = bColumn.findIndex(i => i === label) + 1;
+		const v = row > 0 ? cellValue(`A${row}`) : null;
+		return typeof v === 'number' ? v : null;
+	};
+	const inflation = paramValue('물가상승률') ?? 0;
+	const assumptions = {
+		inflation,
+		stockReturn: paramValue('주식세전수익률'),
+		stockReturnAfterTax: paramValue('주식수익률'),
+		pensionReturn: paramValue('IRP수익률'),
+		loanRate: paramValue('주택융자금이자'),
+		teacherLoanRate: paramValue('교직원공제회대출이자'),
+		pensionStarts: bColumn
+			.map((label, i) => ({ label, year: cellValue(`A${i + 1}`) }))
+			.filter(p => typeof p.label === 'string' && p.label.endsWith('연금개시') && typeof p.year === 'number')
+			.map(p => ({ person: p.label.replace(/연금개시$/, ''), year: p.year }))
+	};
 
 	yearList.forEach((year, i) => {
+		const col = colIndex[i];
+		const groups = { income: {}, expense: {}, assets: {} };
+		const detail = { income: [], expense: [], assets: [] };
+		for (const [section, rows] of Object.entries(sections)) {
+			for (const row of rows) {
+				const label = aColumn[row - 1];
+				const v = num(`${col}${row}`);
+				if (!v) continue;
+				const key = classify[section](label);
+				groups[section][key] = (groups[section][key] || 0) + v;
+				detail[section].push([label, Math.round(v)]);
+			}
+		}
 		resultData.push({
 			year,
+			// amount 는 현재가치(물가 반영), amountInflation 은 명목값이다(이름이 거꾸로지만 화면이 이 키를 쓴다)
 			amount: flowInflationList[i],
 			amountInflation: flowList[i],
-			netFlow: netFlowList[i] || 0
+			netFlow: netFlowList[i] || 0,
+			deflator: Math.pow(1 + inflation, year - currentYear),
+			income: groups.income,
+			expense: groups.expense,
+			assets: groups.assets,
+			detail
 		});
 	});
 
 	console.log('Last: ', flowList[colIndex.length - 1]);
 	console.log('cells updated');
 
-	return { data: resultData, events };
+	return { data: resultData, events, assumptions };
 };
 // 연금 개시 연도 셀(김정심연금개시·오은미연금개시)을 바꿔 가며 2072년 자산이 더 커지는
 // 조합으로 옮긴다. 시세가 바뀌면 최적 연도도 움직이는데, 사람이
