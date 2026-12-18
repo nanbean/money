@@ -24,7 +24,7 @@ import { sDisplay, sMono, fmtCurrency, fmtCurrencyFull } from '../../utils/desig
 import { resolveCategoryIcon } from '../../utils/categoryIcon';
 import { resolveCategoryColor } from '../../utils/categoryColor';
 import { isTransferPayment, monthlyAmountKrw, splitPaymentTotals, sortPaymentsByDay } from './paymentTotals';
-import { isPaymentPaid, paymentTransactionDraft } from './paymentPaid';
+import { isPaymentPaid, isPaymentStarted, paymentTransactionDraft } from './paymentPaid';
 import { buildCategoryMenu } from '../../utils/categoryOrder';
 
 import {
@@ -70,8 +70,13 @@ const INTERVAL_LABEL = (n) => {
 
 const INTERVAL_ORDER = [1, 2, 3, 6, 12];
 
-function nextDueDate (day, interval) {
+function nextDueDate (day, interval, startMonth) {
 	const now = moment();
+	// 시작 전이면 첫 납부일이 다음 결제일이다.
+	if (startMonth && now.format('YYYY-MM') < startMonth) {
+		const first = moment(startMonth, 'YYYY-MM');
+		return first.date(Math.min(day, first.daysInMonth()));
+	}
 	let candidate = moment().date(day);
 	if (candidate.isBefore(now, 'day')) {
 		candidate = candidate.add(interval || 1, 'months');
@@ -90,6 +95,7 @@ const emptyForm = {
 	category: '',
 	subcategory: '',
 	memo: '',
+	startMonth: '',
 	valid: true
 };
 
@@ -114,6 +120,7 @@ export default function PaymentList () {
 	const enriched = useMemo(() => paymentList.map((p, idx) => {
 		const acct = accountList.find(a => a._id === p.accountId);
 		const interval = Number(p.interval) || 1;
+		const notStarted = !isPaymentStarted(p);
 		return {
 			...p,
 			originalIndex: idx,
@@ -124,7 +131,8 @@ export default function PaymentList () {
 			isTransfer: isTransferPayment(p),
 			// 서버의 '미납 N건' 푸시와 같은 규칙이다 (paymentPaid.js 주석 참고).
 			isPaid: isPaymentPaid(p, allAccountsTransactions),
-			due: nextDueDate(Number(p.day) || 1, interval)
+			notStarted,
+			due: nextDueDate(Number(p.day) || 1, interval, p.startMonth)
 		};
 	}), [paymentList, accountList, validRate, allAccountsTransactions]);
 
@@ -206,11 +214,14 @@ export default function PaymentList () {
 
 	const handleSubmit = (e) => {
 		e.preventDefault();
+		const { startMonth, ...rest } = formData;
 		const data = {
-			...formData,
+			...rest,
 			amount: Number(formData.amount),
 			day: Number(formData.day),
-			interval: Number(formData.interval) || 1
+			interval: Number(formData.interval) || 1,
+			// 비워 두면 필드를 아예 남기지 않는다.
+			...(startMonth ? { startMonth } : {})
 		};
 		if (editIndex >= 0) {
 			dispatch(editPaymentAction(editIndex, data));
@@ -316,6 +327,17 @@ export default function PaymentList () {
 								flexShrink: 0
 							}}>Paused</Box>
 						)}
+						{p.valid && p.notStarted && (
+							<Box component="span" title={`${p.startMonth}부터 납부`} sx={{
+								fontSize: 9,
+								padding: '1px 6px',
+								borderRadius: '4px',
+								background: T.rule,
+								color: T.ink2,
+								fontWeight: 700,
+								flexShrink: 0
+							}}>{moment(p.startMonth, 'YYYY-MM').format(moment(p.startMonth, 'YYYY-MM').year() === moment().year() ? 'M월' : 'YY년 M월')} 시작</Box>
+						)}
 						{/* 이번 주기에 이미 나간 항목. 미납 배지는 달 초에 거의 모든 행에
 						    붙어 소음이 되므로 납부한 쪽만 표시한다. */}
 						{p.valid && p.isPaid && (
@@ -369,7 +391,7 @@ export default function PaymentList () {
 
 				<Stack direction="row" spacing={0.5} justifyContent="flex-end">
 					{/* 아직 안 나간 항목만. 납부한 행에 두면 중복 기록을 유도한다. */}
-					{p.valid && !p.isPaid && (
+					{p.valid && !p.isPaid && !p.notStarted && (
 						<IconButton
 							size="small"
 							onClick={() => handleRecord(p)}
@@ -770,6 +792,20 @@ export default function PaymentList () {
 									sx={inputSx(T)}
 								/>
 							</Box>
+						</Box>
+
+						<Box sx={{ marginBottom: 2 }}>
+							<Typography sx={fieldLabelSx(T)}>Start month (optional)</Typography>
+							<Box
+								component="input"
+								type="month"
+								value={formData.startMonth || ''}
+								onChange={e => setFormData(prev => ({ ...prev, startMonth: e.target.value }))}
+								sx={inputSx(T)}
+							/>
+							<Typography sx={{ fontSize: 11, color: T.ink3, marginTop: '4px' }}>
+								이 달 전에는 예정·미납 알림에 나오지 않습니다
+							</Typography>
 						</Box>
 
 						<Box sx={{ marginBottom: 2 }}>

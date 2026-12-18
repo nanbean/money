@@ -18,6 +18,14 @@ export const paidWindow = (payment, now = moment()) => {
 	};
 };
 
+// 시작월(startMonth, 'YYYY-MM') 전이면 아직 나갈 돈이 아니다. 미리 등록해 둔
+// 대출 상환 같은 항목이 예정·미납에 뜨지 않게 한다. 없으면 이미 시작한 것으로 본다.
+// server/services/paymentService.js 의 isStarted 와 같아야 한다.
+export const isPaymentStarted = (payment, now = moment()) => {
+	if (!payment || !payment.startMonth) return true;
+	return moment(now).format('YYYY-MM') >= payment.startMonth;
+};
+
 export const isPaymentPaid = (payment, transactions = [], now = moment()) => {
 	if (!payment) return false;
 	const { start, end } = paidWindow(payment, now);

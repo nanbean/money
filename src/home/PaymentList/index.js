@@ -11,6 +11,7 @@ import SortMenuButton from '../../components/SortMenuButton';
 import { updateGeneralAction } from '../../actions/couchdbSettingActions';
 
 import { TYPE_ICON_MAP } from '../../constants';
+import { isPaymentStarted } from '../../setting/PaymentList/paymentPaid';
 
 import {
 	openTransactionInModal
@@ -47,7 +48,7 @@ export function PaymentList () {
 	};
 
 	const filteredPaymentList = useMemo(() => {
-		const list = paymentList.filter(i => i.valid && !isPaidFromTransactions(i, allAccountsTransactions));
+		const list = paymentList.filter(i => i.valid && isPaymentStarted(i) && !isPaidFromTransactions(i, allAccountsTransactions));
 		const validExchangeRate = (typeof exchangeRate === 'number' && exchangeRate > 0) ? exchangeRate : 1;
 		const convertToKRW = (item) => {
 			const value = item.amount;

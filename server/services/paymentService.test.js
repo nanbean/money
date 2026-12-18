@@ -3,8 +3,8 @@ const { getSettings } = require('../db/settingDB');
 const { getAllTransactions } = require('./transactionService');
 const { sendNotification } = require('./messaging');
 const moment = require('moment-timezone');
-const { isPaid } = require('./paymentService');
-const { NOW, PAID_CASES } = require('../fixtures/paidCases');
+const { isPaid, isStarted } = require('./paymentService');
+const { NOW, PAID_CASES, STARTED_CASES } = require('../fixtures/paidCases');
 
 jest.mock('../db/settingDB', () => ({
 	getSettings: jest.fn()
@@ -43,6 +43,18 @@ describe('paymentService', () => {
 			await checkAndSendNotification();
 
 			// Assert
+			expect(sendNotification).not.toHaveBeenCalled();
+		});
+
+		test('시작월 전 항목은 미납으로 알리지 않는다', async () => {
+			const nextMonth = moment().add(1, 'month').format('YYYY-MM');
+			getSettings.mockResolvedValue([
+				{ _id: 'paymentList', value: [{ account: 'Bank', payee: 'Loan', category: 'Cat1', valid: true, startMonth: nextMonth }] }
+			]);
+			getAllTransactions.mockResolvedValue([]);
+
+			await checkAndSendNotification();
+
 			expect(sendNotification).not.toHaveBeenCalled();
 		});
 
@@ -215,5 +227,11 @@ describe('isPaid — 클라이언트와 공유하는 사례', () => {
 
 	test.each(PAID_CASES.map((c) => [c.label, c]))('%s', (_label, c) => {
 		expect(isPaid(c.payment, c.transactions)).toBe(c.expected);
+	});
+});
+
+describe('isStarted — 클라이언트와 공유하는 사례', () => {
+	test.each(STARTED_CASES.map(c => [c.label, c]))('%s', (_label, c) => {
+		expect(isStarted(c.payment, moment(NOW))).toBe(c.expected);
 	});
 });

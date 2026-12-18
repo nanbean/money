@@ -122,4 +122,13 @@ const PAID_CASES = [
 	}
 ];
 
-module.exports = { NOW, PAID_CASES };
+// 시작월(startMonth) 판정. NOW 는 2026-09 다.
+const STARTED_CASES = [
+	{ label: 'startMonth 없음 → 시작함', payment: {}, expected: true },
+	{ label: '다음 달 시작 → 아직', payment: { startMonth: '2026-10' }, expected: false },
+	{ label: '이번 달 시작 → 시작함', payment: { startMonth: '2026-09' }, expected: true },
+	{ label: '지난 달 시작 → 시작함', payment: { startMonth: '2026-08' }, expected: true },
+	{ label: '내년 1월 시작 → 아직', payment: { startMonth: '2027-01' }, expected: false }
+];
+
+module.exports = { NOW, PAID_CASES, STARTED_CASES };

@@ -25,6 +25,10 @@ const isPaid = (payment, transactions) => {
 	});
 };
 
+// 시작월(startMonth, 'YYYY-MM') 전 항목은 미납으로 치지 않는다.
+// src/setting/PaymentList/paymentPaid.js 의 isPaymentStarted 와 같아야 한다.
+const isStarted = (payment, now = moment()) => !payment.startMonth || moment(now).format('YYYY-MM') >= payment.startMonth;
+
 const checkAndSendNotification = async () => {
 	const settings = await getSettings();
 	const transactions = await getAllTransactions();
@@ -34,7 +38,7 @@ const checkAndSendNotification = async () => {
 		if (item.day && today < item.day) {
 			return false;
 		}
-		return item.valid && !isPaid(item, transactions);
+		return item.valid && isStarted(item) && !isPaid(item, transactions);
 	});
 
 	if (unpaidItems.length > 0) {
@@ -55,3 +59,4 @@ const checkAndSendNotification = async () => {
 
 module.exports = checkAndSendNotification;
 module.exports.isPaid = isPaid;
+module.exports.isStarted = isStarted;

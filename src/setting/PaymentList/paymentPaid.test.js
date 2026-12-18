@@ -1,7 +1,7 @@
 import moment from 'moment';
 
-import { isPaymentPaid, paidWindow, paymentTransactionDraft } from './paymentPaid';
-import { NOW, PAID_CASES } from '../../../server/fixtures/paidCases';
+import { isPaymentPaid, isPaymentStarted, paidWindow, paymentTransactionDraft } from './paymentPaid';
+import { NOW, PAID_CASES, STARTED_CASES } from '../../../server/fixtures/paidCases';
 
 const now = () => moment(NOW);
 
@@ -10,6 +10,15 @@ const now = () => moment(NOW);
 describe('isPaymentPaid — 서버와 공유하는 사례', () => {
 	test.each(PAID_CASES.map(c => [c.label, c]))('%s', (_label, c) => {
 		expect(isPaymentPaid(c.payment, c.transactions, now())).toBe(c.expected);
+	});
+});
+
+describe('isPaymentStarted — 서버와 공유하는 사례', () => {
+	test.each(STARTED_CASES.map(c => [c.label, c]))('%s', (_label, c) => {
+		expect(isPaymentStarted(c.payment, now())).toBe(c.expected);
+	});
+	test('null 이면 시작한 것으로 본다', () => {
+		expect(isPaymentStarted(null, now())).toBe(true);
 	});
 });
 
