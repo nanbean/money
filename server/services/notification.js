@@ -693,6 +693,15 @@ const parsers = [
 		parser: (body) => {
 			const lines = body.text.split('\n').map((l) => l.trim()).filter(Boolean);
 
+			// 급여 입금 안내. 롯데카드 앱이 연결된 계좌의 입금을 알려 주는 것이지
+			// 카드 거래가 아니다. 금액이 있어 no-transaction ⚠️ 가 떴다 (2026-12-20).
+			//
+			//   '이번 달 급여 입금완료'
+			//   '입금액은 4,239,770원 입니다.'
+			if (/입금\s*완료|입금액은/.test(body.text)) {
+				return { options: { ignored: 'income-notice' } };
+			}
+
 			// 이용대금 안내. 청구서가 확정됐다는 안내지 거래가 아니다.
 			//
 			//   '이용대금 안내 (09/10) 기준'

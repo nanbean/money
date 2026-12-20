@@ -2519,6 +2519,21 @@ describe('notification service', () => {
 			});
 		});
 
+		// 2026-12-20 실측. 롯데카드 앱의 급여 입금 안내는 카드 거래가 아니다.
+		it('롯데카드 급여 입금 안내는 푸시 없이 버린다', async () => {
+			const body = {
+				packageName: 'ios.lottecard',
+				title: 'LotteCard',
+				text: '이번 달 급여 입금완료\n입금액은 4,239,770원 입니다.\r\n이번 달 수입 확인하기'
+			};
+
+			const result = await addTransaction(body);
+
+			expect(result).toBe(false);
+			expect(transactionService.addTransaction).not.toHaveBeenCalled();
+			expect(messaging.sendNotification).not.toHaveBeenCalled();
+		});
+
 		// 2026-12-18 실측. 파서가 없고 금액도 없는 안내문은 ⚠️ 없이 버린다.
 		it('파서가 없어도 금액 없는 안내문은 푸시 없이 버린다', async () => {
 			const body = {
