@@ -17,9 +17,11 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 
 import DesignPage from '../components/DesignPage';
 import SortMenuButton from '../components/SortMenuButton';
+import LifeTimeline from '../components/LifeTimeline';
 
 import useT from '../hooks/useT';
 import { sDisplay, sMono, fmtCurrency } from '../utils/designTokens';
+import { buildLifeTimeline, timelineEventsInYear } from '../utils/lifeTimeline';
 
 import { updateGeneralAction } from '../actions/couchdbSettingActions';
 import { getLifetimeFlowAction } from '../actions/couchdbReportActions';
@@ -174,7 +176,7 @@ const findMilestones = (data, assumptions) => {
 		const idx = data.findIndex((d, i) => i > 0 && has(data[i - 1]) && !has(d));
 		if (idx > 0) out.push({ year: data[idx].year, label: `${label.replace(/\(부채\)/, '')} 완납`, kind: 'debt' });
 	}
-	(assumptions?.pensionStarts || []).forEach(p => out.push({ year: p.year, label: `${p.person} 연금 개시`, kind: 'pension' }));
+	(assumptions?.pensionStarts || []).forEach(p => out.push({ year: p.year, label: `${p.person} 연금 개시`, kind: 'pension', person: p.person }));
 	data.filter(d => d.income?.lumpSum > 0).forEach(d => out.push({ year: d.year, label: '퇴직금', kind: 'income' }));
 	let peakInvest = 0;
 	for (const d of data) {
@@ -239,11 +241,7 @@ function LifetimePlanner () {
 		return salaries >= 2 ? 'dual' : salaries === 1 ? 'single' : 'retired';
 	}), [flowData]);
 
-	const timeline = useMemo(() => [
-		...milestones.map(m => ({ year: m.year, label: m.label, kind: m.kind })),
-		...events.filter(e => e.type === 'year').map(e => ({ year: e.year, label: e.label, kind: 'life' })),
-		...events.filter(e => e.type !== 'year').map(e => ({ year: e.year, label: e.row ? `${e.row} ${e.label}` : e.label, kind: e.type }))
-	].sort((a, b) => a.year - b.year), [milestones, events]);
+	const timeline = useMemo(() => buildLifeTimeline({ events, milestones, currentYear }), [events, milestones, currentYear]);
 
 	const summary = useMemo(() => {
 		if (!rows.length) return null;
@@ -304,6 +302,8 @@ function LifetimePlanner () {
 		income: colors.blue,
 		warn: colors.red,
 		expense: colors.yellow,
+		retire: colors.violet,
+		end: T.ink2,
 		life: T.ink2
 	}[kind] || T.ink2);
 	const onChartClick = (e) => { if (e?.activeLabel) setSelectedYear(Number(e.activeLabel)); };
@@ -352,22 +352,33 @@ function LifetimePlanner () {
 		`대출 ${pct(assumptions.loanRate, 2)}`
 	].join(' · ');
 
-	const detailList = (title, items) => (
-		<Box sx={{ minWidth: 0 }}>
-			<Typography sx={{ fontSize: 11, color: T.ink2, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 0.5 }}>{title}</Typography>
-			{items.length === 0 && <Typography sx={{ fontSize: 12, color: T.ink2 }}>—</Typography>}
-			{items.map(([label, v]) => (
-				<Stack key={label} direction="row" justifyContent="space-between" spacing={1} sx={{ paddingBlock: '2px' }}>
-					<Typography sx={{ fontSize: 12, color: T.ink, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</Typography>
-					<Typography sx={{ ...sMono, fontSize: 12, color: v < 0 ? T.neg : T.ink, whiteSpace: 'nowrap' }}>
-						{fmtCurrency(active.scale(v), displayCurrency)}
-					</Typography>
+	// 항목은 시트 합계(SUM) 범위의 행 그대로라 더하면 시트의 수입·지출·순자산 합과 같다.
+	const detailList = (title, items) => {
+		const total = items.reduce((s, [, v]) => s + v, 0);
+		return (
+			<Box sx={{ minWidth: 0 }}>
+				<Stack direction="row" justifyContent="space-between" spacing={1} sx={{ marginBottom: 0.5, paddingBottom: 0.5, borderBottom: `1px solid ${T.rule}` }}>
+					<Typography sx={{ fontSize: 11, color: T.ink2, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{title} 합</Typography>
+					{items.length > 0 && (
+						<Typography sx={{ ...sMono, fontSize: 12, fontWeight: 700, color: total < 0 ? T.neg : T.ink, whiteSpace: 'nowrap' }}>
+							{fmtCurrency(active.scale(total), displayCurrency)}
+						</Typography>
+					)}
 				</Stack>
-			))}
-		</Box>
-	);
+				{items.length === 0 && <Typography sx={{ fontSize: 12, color: T.ink2 }}>—</Typography>}
+				{items.map(([label, v]) => (
+					<Stack key={label} direction="row" justifyContent="space-between" spacing={1} sx={{ paddingBlock: '2px' }}>
+						<Typography sx={{ fontSize: 12, color: T.ink, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</Typography>
+						<Typography sx={{ ...sMono, fontSize: 12, color: v < 0 ? T.neg : T.ink, whiteSpace: 'nowrap' }}>
+							{fmtCurrency(active.scale(v), displayCurrency)}
+						</Typography>
+					</Stack>
+				))}
+			</Box>
+		);
+	};
 	const byAbs = (list) => [...(list || [])].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
-	const activeEvents = timeline.filter(t => t.year === active.year);
+	const activeEvents = timelineEventsInYear(timeline.items, active.year);
 
 	return (
 		<DesignPage title="Lifetime Planner" titleKo="평생계획">
@@ -555,16 +566,19 @@ function LifetimePlanner () {
 						Milestones
 						<Box component="span" sx={subSx}> · 주요 이벤트</Box>
 					</Typography>
-					<Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' }, columnGap: 3, rowGap: 0.75 }}>
-						{timeline.map((t, i) => (
-							<Stack key={i} direction="row" spacing={1} alignItems="center" onClick={() => setSelectedYear(t.year)}
-								sx={{ cursor: 'pointer', minWidth: 0, borderRadius: '6px', '&:hover': { background: T.surf2 } }}>
-								<Typography sx={{ ...sMono, fontSize: 12, color: T.ink2, width: 36, flexShrink: 0 }}>{t.year}</Typography>
-								<Box sx={{ width: 6, height: 6, borderRadius: '3px', background: kindColor(t.kind), flexShrink: 0 }} />
-								<Typography sx={{ fontSize: 12, color: T.ink, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.label}</Typography>
-							</Stack>
-						))}
-					</Box>
+					<LifeTimeline
+						timeline={timeline}
+						narrow={isNarrow}
+						firstYear={firstYear}
+						lastYear={lastYear}
+						currentYear={currentYear}
+						activeYear={activeYear}
+						phases={phases.map((p, i) => ({ ...p, to: phases[i + 1]?.start ?? p.end }))}
+						phaseMeta={PHASES}
+						kindColor={kindColor}
+						onSelect={setSelectedYear}
+						T={T}
+					/>
 				</Box>
 			</Stack>
 		</DesignPage>
