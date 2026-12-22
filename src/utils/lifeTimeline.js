@@ -99,8 +99,10 @@ export const buildLifeTimeline = ({ events = [], milestones = [], currentYear } 
 
 	// 4. 같은 해 점 항목 합치기, 나이 채우기
 	const result = [];
+	const people = [];
 	lanes.forEach((lane) => {
 		const birth = median(lane.birthAnchors);
+		if (lane.person && birth != null) people.push({ name: lane.label, birthYear: birth });
 		const merged = [];
 		[...lane.items].sort((a, b) => a.year - b.year).forEach((item) => {
 			const prev = merged.find(m => m.year === item.year && !m.endYear && !item.endYear);
@@ -128,7 +130,7 @@ export const buildLifeTimeline = ({ events = [], milestones = [], currentYear } 
 	const items = result.flatMap(l => l.items)
 		.sort((a, b) => a.year - b.year || (a.endYear || a.year) - (b.endYear || b.year));
 	const next = currentYear == null ? null : (items.find(i => i.year >= currentYear) || null);
-	return { lanes: result, items, next };
+	return { lanes: result, items, next, people };
 };
 
 // 그 해에 걸린 항목 (연도별 상세 칩). 기간 항목은 시작·끝 해에만 낸다.

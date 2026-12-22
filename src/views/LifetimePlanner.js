@@ -18,10 +18,12 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import DesignPage from '../components/DesignPage';
 import SortMenuButton from '../components/SortMenuButton';
 import LifeTimeline from '../components/LifeTimeline';
+import PlannerYearDetail from '../components/PlannerYearDetail';
 
 import useT from '../hooks/useT';
 import { sDisplay, sMono, fmtCurrency } from '../utils/designTokens';
 import { buildLifeTimeline, timelineEventsInYear } from '../utils/lifeTimeline';
+import { buildYearDetail, netWorthChange, firstYearFlowFactor } from '../utils/plannerYearDetail';
 
 import { updateGeneralAction } from '../actions/couchdbSettingActions';
 import { getLifetimeFlowAction } from '../actions/couchdbReportActions';
@@ -203,6 +205,14 @@ function LifetimePlanner () {
 	const valueMode = lifetimePlannerChartType === 'withoutInflation' ? 'nominal' : 'real';
 	const currentYear = new Date().getFullYear();
 	const [selectedYear, setSelectedYear] = useState(null);
+	// 연도를 넘겨도 펼친 그룹은 유지한다 (같은 그룹을 해마다 비교하기 쉽게)
+	const [expandedGroups, setExpandedGroups] = useState(() => new Set());
+	const toggleGroup = (id) => setExpandedGroups((prev) => {
+		const next = new Set(prev);
+		if (next.has(id)) next.delete(id);
+		else next.add(id);
+		return next;
+	});
 
 	useEffect(() => {
 		dispatch(getLifetimeFlowAction());
@@ -352,33 +362,20 @@ function LifetimePlanner () {
 		`대출 ${pct(assumptions.loanRate, 2)}`
 	].join(' · ');
 
-	// 항목은 시트 합계(SUM) 범위의 행 그대로라 더하면 시트의 수입·지출·순자산 합과 같다.
-	const detailList = (title, items) => {
-		const total = items.reduce((s, [, v]) => s + v, 0);
-		return (
-			<Box sx={{ minWidth: 0 }}>
-				<Stack direction="row" justifyContent="space-between" spacing={1} sx={{ marginBottom: 0.5, paddingBottom: 0.5, borderBottom: `1px solid ${T.rule}` }}>
-					<Typography sx={{ fontSize: 11, color: T.ink2, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{title} 합</Typography>
-					{items.length > 0 && (
-						<Typography sx={{ ...sMono, fontSize: 12, fontWeight: 700, color: total < 0 ? T.neg : T.ink, whiteSpace: 'nowrap' }}>
-							{fmtCurrency(active.scale(total), displayCurrency)}
-						</Typography>
-					)}
-				</Stack>
-				{items.length === 0 && <Typography sx={{ fontSize: 12, color: T.ink2 }}>—</Typography>}
-				{items.map(([label, v]) => (
-					<Stack key={label} direction="row" justifyContent="space-between" spacing={1} sx={{ paddingBlock: '2px' }}>
-						<Typography sx={{ fontSize: 12, color: T.ink, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</Typography>
-						<Typography sx={{ ...sMono, fontSize: 12, color: v < 0 ? T.neg : T.ink, whiteSpace: 'nowrap' }}>
-							{fmtCurrency(active.scale(v), displayCurrency)}
-						</Typography>
-					</Stack>
-				))}
-			</Box>
-		);
-	};
-	const byAbs = (list) => [...(list || [])].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
 	const activeEvents = timelineEventsInYear(timeline.items, active.year);
+	const prevRow = rows[activeIndex - 1];
+	const yearDetail = buildYearDetail(active.raw, prevRow?.raw);
+	// 순자산 변화 분해는 명목값으로 계산해 그해 기준으로 환산한다 (netWorthChange 주석 참고)
+	const nwChange = prevRow ? netWorthChange({
+		prevNet: prevRow.raw.amountInflation,
+		net: active.raw.amountInflation,
+		prevFlow: prevRow.raw.netFlow,
+		principal: yearDetail.principal,
+		flowFactor: prevRow.year === currentYear ? firstYearFlowFactor(new Date().getMonth() + 1) : 1
+	}) : null;
+	const activePhase = phases.find(p => active.year >= p.start && active.year <= p.end);
+	const ages = (timeline.people || []).map(p => `${p.name} ${active.year - p.birthYear}세`);
+	const signedMoney = (v) => `${v >= 0 ? '+' : '−'}${fmtCurrency(Math.abs(active.scale(v)), displayCurrency)}`;
 
 	return (
 		<DesignPage title="Lifetime Planner" titleKo="평생계획">
@@ -536,12 +533,30 @@ function LifetimePlanner () {
 							</IconButton>
 						</Stack>
 					</Stack>
-					<Stack direction="row" spacing={2} sx={{ marginBottom: 1.5, flexWrap: 'wrap', rowGap: 0.5 }}>
+					{(activePhase || ages.length > 0) && (
+						<Typography sx={{ fontSize: 12, color: T.ink2, marginTop: -1, marginBottom: 1 }}>
+							{[activePhase && PHASES[activePhase.key].label, ...ages].filter(Boolean).join(' · ')}
+						</Typography>
+					)}
+					<Stack direction="row" spacing={2} sx={{ marginBottom: nwChange ? 0.5 : 1.5, flexWrap: 'wrap', rowGap: 0.5 }}>
 						<Typography sx={{ ...sMono, fontSize: 13, color: T.ink }}>순자산 {fmtCurrency(active.net, displayCurrency)}</Typography>
+						{nwChange && (
+							<Typography sx={{ ...sMono, fontSize: 13, color: nwChange.change >= 0 ? T.pos : T.neg }}>전년 대비 {signedMoney(nwChange.change)}</Typography>
+						)}
 						<Typography sx={{ ...sMono, fontSize: 13, color: active.netFlow >= 0 ? T.pos : T.neg }}>
 							현금흐름 {active.netFlow >= 0 ? '+' : ''}{fmtCurrency(active.netFlow, displayCurrency)}
 						</Typography>
 					</Stack>
+					{nwChange && (
+						<Typography sx={{ ...sMono, fontSize: 11, color: T.ink2, marginBottom: 1.5 }}
+							title="시트는 전년 저축(적자)을 다음 해 자산에 더하고, 대출 원금은 그해 부채를 줄인다. 투자수익 등은 나머지를 역산한 값(세금·인출 효과 포함).">
+							= {[
+								`전년 현금흐름 ${signedMoney(nwChange.fromFlow)}`,
+								nwChange.principal ? `원금 상환 ${signedMoney(nwChange.principal)}` : null,
+								`투자수익 등 ${signedMoney(nwChange.other)}`
+							].filter(Boolean).join(' · ')}
+						</Typography>
+					)}
 					{activeEvents.length > 0 && (
 						<Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.5, marginBottom: 1.5 }}>
 							{activeEvents.map((e, i) => (
@@ -550,11 +565,8 @@ function LifetimePlanner () {
 						</Stack>
 					)}
 					{hasBreakdown ? (
-						<Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' }, gap: { xs: 2, md: 3 } }}>
-							{detailList('수입', byAbs(active.raw.detail?.income))}
-							{detailList('지출', byAbs(active.raw.detail?.expense))}
-							{detailList('자산', byAbs(active.raw.detail?.assets))}
-						</Box>
+						<PlannerYearDetail detail={yearDetail} expanded={expandedGroups} onToggle={toggleGroup}
+							scale={active.scale} currency={displayCurrency} colors={colors} T={T} />
 					) : (
 						<Typography sx={{ fontSize: 12, color: T.ink2 }}>항목별 상세는 다음 플래너 갱신 후 표시됩니다.</Typography>
 					)}
