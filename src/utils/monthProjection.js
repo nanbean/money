@@ -91,3 +91,54 @@ export const projectMonthEnd = (actual, lastYearSameMonth, now = new Date(), pro
 	const elapsed = profile ? profileElapsedRatio(profile, now) : monthElapsedRatio(now);
 	return Math.round(actual + (1 - elapsed) * (lastYearSameMonth || 0) * INFLATION_RATE);
 };
+
+/**
+ * 이번 달 아직 안 들어온(안 나간) 정기 항목의 예상 합.
+ *
+ * 정기 항목 = 직전 months 개월에 매달 나온 계좌+payee+category+subcategory.
+ * 두 달만 보면 끊긴 수입(7월에 끝난 미국 급여)이나 두 달 연달아 나간 증여 같은 일회성
+ * 큰 금액이 다음 달 예상에 들어갔다 (2026-07~08 백테스트).
+ * 이번 달에 같은 항목이 이미 있으면 들어온 것으로 본다. 금액은 가장 최근 달의 합(부호 유지 —
+ * 수입은 +, 지출은 −).
+ *
+ * 날짜로 '남은 몫' 을 잡지 않는 이유: 월급은 공휴일·주말에 따라 23~25일, 14~17일로
+ * 움직여서, 하루만 앞당겨 들어와도 지난달 같은 날짜 이후분을 한 번 더 셌다.
+ *
+ * 분할 거래(월급의 소득세·건강보험 공제 등)는 펼친 항목이 아니라 거래 단위로 넘겨야 한다.
+ * 항목 단위로 보면 두 사람 월급의 '소득세' 가 같은 항목이 되어, 한 사람 월급이 들어온 순간
+ * 다른 사람 월급의 공제까지 이미 나간 것으로 처리됐다.
+ *
+ * @param {Array<{date, accountId, payee, category, subcategory}>} historyRows 직전 달들의 거래
+ * @param {Array} currentRows 이번 달 거래
+ * @param {(row) => number} amountOf 금액 (부호 있음)
+ * @returns {{ total: number, items: Array<{ payee, category, subcategory, amount }> }}
+ */
+export const projectRecurringRemaining = (historyRows, currentRows, amountOf, now = new Date(), months = 3) => {
+	const keyOf = (row) => `${row.accountId || ''}|${row.payee || ''}|${row.category || ''}|${row.subcategory || ''}`;
+	const wanted = new Set();
+	for (let k = 1; k <= months; k++) {
+		const d = new Date(now.getFullYear(), now.getMonth() - k, 1);
+		wanted.add(monthKey(d.getFullYear(), d.getMonth()));
+	}
+	// key -> month -> sum
+	const byKey = new Map();
+	(historyRows || []).forEach((row) => {
+		const month = String((row && row.date) || '').slice(0, 7);
+		if (!wanted.has(month)) return;
+		const key = keyOf(row);
+		if (!byKey.has(key)) byKey.set(key, { row, months: new Map() });
+		const entry = byKey.get(key);
+		entry.months.set(month, (entry.months.get(month) || 0) + (Number(amountOf(row)) || 0));
+	});
+	const seen = new Set((currentRows || []).map(keyOf));
+
+	const items = [];
+	byKey.forEach(({ row, months: monthSums }, key) => {
+		if (monthSums.size < months || seen.has(key)) return;
+		const latest = [...monthSums.keys()].sort().pop();
+		const amount = monthSums.get(latest);
+		if (!amount) return;
+		items.push({ payee: row.payee, category: row.category, subcategory: row.subcategory, amount });
+	});
+	return { total: items.reduce((s, i) => s + i.amount, 0), items };
+};

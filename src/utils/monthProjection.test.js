@@ -1,4 +1,4 @@
-import { monthElapsedRatio, projectMonthEnd, INFLATION_RATE, buildSpendProfile, profileElapsedRatio } from './monthProjection';
+import { monthElapsedRatio, projectMonthEnd, INFLATION_RATE, buildSpendProfile, profileElapsedRatio, projectRecurringRemaining } from './monthProjection';
 
 describe('monthElapsedRatio', () => {
 	test('달 시작은 0, 마지막 날 정오는 30.5/31', () => {
@@ -78,5 +78,59 @@ describe('buildSpendProfile / 패턴 기반 월말 예상', () => {
 		const flat = buildSpendProfile(rows.map(r => ({ ...r, date: r.date.replace(/-15$/, '-30') })), amountOf, now);
 		expect(profileElapsedRatio(flat, new Date(2026, 10, 30, 12, 0, 0))).toBeLessThan(1);
 		expect(profileElapsedRatio(flat, new Date(2026, 10, 30, 23, 59, 59))).toBeGreaterThan(0.99);
+	});
+});
+
+describe('projectRecurringRemaining / 남은 정기 수입·지출', () => {
+	const NOW = new Date(2026, 11, 22, 12); // 2026-12-22
+	const amt = (r) => r.amount;
+	const row = (date, payee, amount, category = '월급&보너스', subcategory = '월급') => ({ date, payee, amount, category, subcategory });
+	const history = [
+		row('2026-09-17', '오은미월급', 5952490),
+		row('2026-09-23', '월급', 8477000),
+		row('2026-09-23', '시점상여', 2979430),
+		row('2026-10-16', '오은미월급', 3627370),
+		row('2026-10-23', '월급', 8477000),
+		row('2026-11-17', '오은미월급', 3836580),
+		row('2026-11-25', '월급', 8369000),
+		row('2026-08-25', '월급', 9999999) // 범위 밖(4개월 전)
+	];
+
+	it('이번 달 아직 안 들어온 정기 수입만 가장 최근 금액으로 더한다', () => {
+		const current = [row('2026-12-17', '오은미월급', 4239770)];
+		const { total, items } = projectRecurringRemaining(history, current, amt, NOW);
+		expect(items.map(i => i.payee)).toEqual(['월급']);
+		expect(total).toBe(8369000);
+	});
+
+	it('날짜가 앞당겨 들어와도 두 번 세지 않는다', () => {
+		const current = [row('2026-12-17', '오은미월급', 4239770), row('2026-12-22', '월급', 8400000)];
+		expect(projectRecurringRemaining(history, current, amt, NOW).total).toBe(0);
+	});
+
+	it('한 번만 나온 항목(상여)은 정기로 보지 않는다', () => {
+		const { items } = projectRecurringRemaining(history, [], amt, NOW);
+		expect(items.map(i => i.payee).sort()).toEqual(['오은미월급', '월급']);
+	});
+
+	it('지출은 음수로 더한다', () => {
+		const hist = ['09', '10', '11'].map((m, i) => row(`2026-${m}-05`, '보험', -50000 - i * 1000, '보험', ''));
+		expect(projectRecurringRemaining(hist, [], amt, NOW).total).toBe(-52000);
+	});
+
+	it('계좌가 다르면 다른 항목이다', () => {
+		const hist = ['09', '10', '11'].map(m => ({ ...row(`2026-${m}-17`, '월급', 100), accountId: 'a' }));
+		const current = [{ ...row('2026-12-17', '월급', 100), accountId: 'b' }];
+		expect(projectRecurringRemaining(hist, current, amt, NOW).total).toBe(100);
+	});
+
+	it('3개월 중 빠진 달이 있으면 정기로 보지 않는다', () => {
+		const hist = [row('2026-09-30', 'Payroll', 7000), row('2026-10-30', 'Payroll', 7000)];
+		expect(projectRecurringRemaining(hist, [], amt, NOW).total).toBe(0);
+	});
+
+	it('카테고리가 다르면 다른 항목이다', () => {
+		const current = [row('2026-12-10', '월급', 100, '기타 수입', '')];
+		expect(projectRecurringRemaining(history, current, amt, NOW).total).toBe(8369000 + 3836580);
 	});
 });
