@@ -52,6 +52,11 @@ describe('buildLifeTimeline', () => {
 		]);
 	});
 
+	it('줄 항목에도 툴팁용 title 이 있다', () => {
+		expect(lane('김정심').items[0].title).toBe('김정심 은퇴 · 퇴직금');
+		expect(lane(FINANCE_LANE).items[0].title).toBe('교직원공제회대출 완납');
+	});
+
 	it('입학·졸업은 기간 하나로 합친다', () => {
 		expect(labels(EXPENSE_LANE)).toEqual(['2029-2032 김심은 대학', '2032-2035 김현지 대학']);
 	});

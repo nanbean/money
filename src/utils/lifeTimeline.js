@@ -116,6 +116,7 @@ export const buildLifeTimeline = ({ events = [], milestones = [], currentYear } 
 			if (item.age == null && birth != null && lane.person) item.age = item.year - birth;
 			item.lane = lane.key;
 			item.label = item.labels.join(' · ');
+			item.title = lane.person ? `${lane.label} ${item.label}` : item.label;
 		});
 		if (merged.length) result.push({ key: lane.key, label: lane.label, person: lane.person, items: merged });
 	});
@@ -124,7 +125,7 @@ export const buildLifeTimeline = ({ events = [], milestones = [], currentYear } 
 	const rank = (l) => (l.person ? 0 : l.key === EXPENSE_LANE ? 1 : 2);
 	result.sort((a, b) => rank(a) - rank(b));
 
-	const items = result.flatMap(l => l.items.map(i => ({ ...i, title: l.person ? `${l.label} ${i.label}` : i.label })))
+	const items = result.flatMap(l => l.items)
 		.sort((a, b) => a.year - b.year || (a.endYear || a.year) - (b.endYear || b.year));
 	const next = currentYear == null ? null : (items.find(i => i.year >= currentYear) || null);
 	return { lanes: result, items, next };
