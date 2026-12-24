@@ -325,8 +325,10 @@ function LifetimePlanner () {
 		return acc;
 	}, {}));
 
-	// 띠는 다음 구간 시작 연도까지 이어 그려야 틈이 없다(범주 축이라 x1~x2 는 막대 중심 사이다)
-	const phaseAreas = phases.map((p, i) => ({ ...p, to: phases[i + 1]?.start ?? p.end })).filter(p => PHASES[p.key].opacity > 0).map(p => (
+	// 막대가 없는 차트는 연도가 점이라 다음 구간 시작 연도까지 이어 그려야 틈이 없다.
+	// 막대가 있는 차트는 연도가 칸이고 x1 은 칸 왼쪽, x2 는 칸 오른쪽이라 구간 마지막 연도까지만 그린다.
+	// 그러지 않으면 경계 연도 한 칸에 두 띠가 겹친다.
+	const phaseAreas = (banded) => phases.map((p, i) => ({ ...p, to: banded ? p.end : phases[i + 1]?.start ?? p.end })).filter(p => PHASES[p.key].opacity > 0).map(p => (
 		<ReferenceArea key={`ph-${p.start}`} x1={p.start} x2={p.to} fill={bandFill} fillOpacity={PHASES[p.key].opacity} strokeOpacity={0}
 			label={<PhaseLabel value={PHASES[p.key].label} fill={T.ink2} />}
 		/>
@@ -471,7 +473,7 @@ function LifetimePlanner () {
 						<ResponsiveContainer>
 							<ComposedChart data={rows} stackOffset="sign" onClick={onChartClick} margin={{ top: isNarrow ? 10 : 90, right: 10, left: 0, bottom: 5 }}>
 								<CartesianGrid vertical={false} stroke={gridStroke} />
-								{phaseAreas}
+								{phaseAreas(false)}
 								<XAxis {...xAxisProps} />
 								<YAxis {...yAxisProps} />
 								{tooltip}
@@ -502,7 +504,7 @@ function LifetimePlanner () {
 						<ResponsiveContainer>
 							<ComposedChart data={rows} stackOffset="sign" onClick={onChartClick} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
 								<CartesianGrid vertical={false} stroke={gridStroke} />
-								{phaseAreas}
+								{phaseAreas(true)}
 								<XAxis {...xAxisProps} />
 								<YAxis {...yAxisProps} />
 								{tooltip}
