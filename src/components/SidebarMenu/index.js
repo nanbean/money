@@ -21,12 +21,12 @@ import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined';
 import LoginOutlinedIcon from '@mui/icons-material/LoginOutlined';
 
-import { toggleSidebar } from '../../actions/uiActions';
 import { logoutAction } from '../../actions/authActions';
 
 import useMobile from '../../hooks/useMobile';
 import useT from '../../hooks/useT';
 import { sDisplay } from '../../utils/designTokens';
+import { scrollToTopSmooth } from '../BottomNav';
 
 const drawerWidth = 240;
 
@@ -108,15 +108,14 @@ function NavItem ({ item, active, onClick, T }) {
 
 function SidebarMenu () {
 	const username = useSelector((state) => state.username);
-	const isSidebarOpen = useSelector((state) => state.ui.isSidebarOpen);
 	const settings = useSelector((state) => state.settings || {});
 	const dispatch = useDispatch();
 	const isMobile = useMobile();
 	const location = useLocation();
 	const T = useT();
 
-	const onNavClick = () => {
-		if (isMobile) dispatch(toggleSidebar());
+	const onNavClick = (active) => {
+		if (active) scrollToTopSmooth();
 	};
 	const onSignout = () => dispatch(logoutAction());
 
@@ -133,12 +132,12 @@ function SidebarMenu () {
 		.join('')
 		.toUpperCase();
 
+	// 모바일은 하단 탭과 더보기 화면(/more)이 메뉴를 맡는다
+	if (isMobile) return null;
+
 	return (
 		<Drawer
-			variant={isMobile ? 'temporary' : 'permanent'}
-			open={isMobile ? isSidebarOpen : true}
-			onClose={() => dispatch(toggleSidebar())}
-			ModalProps={{ keepMounted: true }}
+			variant="permanent"
 			PaperProps={{
 				style: {
 					// Dark: #0c0c12 (subtle pop above bg #0a0a0f)
@@ -150,8 +149,7 @@ function SidebarMenu () {
 				}
 			}}
 			sx={{
-				// Permanent variant takes layout space (desktop). Temporary doesn't (mobile overlay).
-				width: isMobile ? 0 : drawerWidth,
+				width: drawerWidth,
 				flexShrink: 0,
 				whiteSpace: 'nowrap',
 				'& .MuiDrawer-paper': {
@@ -194,7 +192,7 @@ function SidebarMenu () {
 							key={item.path}
 							item={item}
 							active={isActive(item, location.pathname)}
-							onClick={onNavClick}
+							onClick={() => onNavClick(isActive(item, location.pathname))}
 							T={T}
 						/>
 					))}

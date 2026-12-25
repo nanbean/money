@@ -20,6 +20,7 @@ import {
 	LifetimePlanner,
 	Performance,
 	AllPerformance,
+	More,
 	Search,
 	Thesis,
 	Transactions
@@ -81,6 +82,7 @@ function RoutesMain () {
 						<Route path="/thesis" element={<Thesis />} />
 						<Route path="/spending" element={<Spending />} />
 						<Route path="/search" element={<Search />} />
+						<Route path="/more" element={<More />} />
 						<Route path="/transactions" element={<Transactions />} />
 						<Route path="/report" element={<ReportMain />} />
 						<Route path="/report/:tab" element={<ReportMain />} />
