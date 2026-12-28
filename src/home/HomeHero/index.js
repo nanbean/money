@@ -1,15 +1,19 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
+import Skeleton from '@mui/material/Skeleton';
 
 import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined';
 import FavoriteBorderOutlinedIcon from '@mui/icons-material/FavoriteBorderOutlined';
 
 import useT from '../../hooks/useT';
+import useCountUp from '../../hooks/useCountUp';
+import useMobile from '../../hooks/useMobile';
+import { HomeCompactHeader } from '../HomeTopBar';
 import { sDisplay, sMono, fmtCurrency, colorFor } from '../../utils/designTokens';
 import {
 	calcSavingsScore,
@@ -62,7 +66,7 @@ function Stat ({ label, value, delta, deltaColor, T, divider }) {
 				overflow: 'hidden',
 				textOverflow: 'ellipsis'
 			}}>
-				{value}
+				{value ?? <Skeleton variant="rounded" sx={{ bgcolor: 'rgba(255,255,255,0.14)' }} width="80%" height="1em" />}
 			</Typography>
 			{delta && (
 				<Typography sx={{ fontSize: 11, color: deltaColor, marginTop: '4px', fontWeight: 500 }}>
@@ -131,6 +135,11 @@ export default function HomeHero () {
 
 	const onRefresh = () => username && dispatch(updateInvestmentPriceAction());
 
+	const loaded = Boolean(accountList && accountList.length);
+	const netWorthShown = useCountUp(breakdown.netWorth);
+	const isMobile = useMobile();
+	const netWorthRef = useRef(null);
+
 	const heroBg = T.dark
 		? 'linear-gradient(135deg, #15151c 0%, #1d1d26 100%)'
 		: `linear-gradient(135deg, ${T.acc.hero} 0%, ${T.acc.deep} 100%)`;
@@ -158,6 +167,10 @@ export default function HomeHero () {
 				pointerEvents: 'none'
 			}}/>
 
+			{/* 모바일: 스크롤해서 순자산 숫자가 가려지면 위 유리 헤더에 띄운다 */}
+			{isMobile && loaded && (
+				<HomeCompactHeader watchRef={netWorthRef} label="Net worth" ko="순자산" value={fmtCurrency(breakdown.netWorth, currency)} T={T} />
+			)}
 			<Box sx={{ position: 'relative' }}>
 				{/* Top row: label + Refresh button always inline at top-right */}
 				<Stack direction="row" justifyContent="space-between" alignItems="center" gap={1} sx={{ marginBottom: { xs: '10px', md: '14px' } }}>
@@ -179,6 +192,8 @@ export default function HomeHero () {
 						disabled={!username}
 						startIcon={<RefreshOutlinedIcon sx={{ fontSize: { xs: 14, md: 16 } }} />}
 						sx={{
+							// 모바일은 맨 위에서 당겨 새로고침한다
+							display: { xs: 'none', md: 'inline-flex' },
 							background: T.acc.bright,
 							color: T.acc.deep,
 							border: 'none',
@@ -199,14 +214,16 @@ export default function HomeHero () {
 				</Stack>
 
 				{/* Big net worth number */}
-				<Typography sx={{
+				<Typography ref={netWorthRef} sx={{
 					...sDisplay,
 					fontSize: { xs: 40, sm: 56, md: 72 },
 					fontWeight: 700,
 					lineHeight: 1,
 					color: heroInk
 				}}>
-					{fmtCurrency(breakdown.netWorth, currency)}
+					{loaded
+						? fmtCurrency(netWorthShown, currency)
+						: <Skeleton variant="rounded" sx={{ bgcolor: 'rgba(255,255,255,0.14)', borderRadius: '10px' }} width="70%" height="1em" />}
 				</Typography>
 
 				{/* Stat chips — uniform height for clean wrap on mobile */}
@@ -279,24 +296,24 @@ export default function HomeHero () {
 			}}>
 				<Stat
 					label="Liquid · 유동자산"
-					value={fmtCurrency(breakdown.liquid, currency)}
+					value={loaded ? fmtCurrency(breakdown.liquid, currency) : null}
 					T={T}
 				/>
 				<Stat
 					label="Investments · 투자"
-					value={fmtCurrency(breakdown.invest, currency)}
+					value={loaded ? fmtCurrency(breakdown.invest, currency) : null}
 					T={T}
 					divider
 				/>
 				<Stat
 					label="Real estate · 부동산"
-					value={fmtCurrency(breakdown.realEstate, currency)}
+					value={loaded ? fmtCurrency(breakdown.realEstate, currency) : null}
 					T={T}
 					divider
 				/>
 				<Stat
 					label="Liabilities · 부채"
-					value={fmtCurrency(breakdown.liabilities, currency)}
+					value={loaded ? fmtCurrency(breakdown.liabilities, currency) : null}
 					deltaColor={colorFor(T, breakdown.liabilities)}
 					T={T}
 					divider

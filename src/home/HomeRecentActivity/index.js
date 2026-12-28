@@ -1,16 +1,15 @@
 import React, { useMemo } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { Link } from 'react-router-dom';
 import moment from 'moment';
 
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 
 import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
 
 import useT from '../../hooks/useT';
-import { sDisplay, sMono, fmtCurrencyFull } from '../../utils/designTokens';
+import { sMono, fmtCurrencyFull } from '../../utils/designTokens';
+import { cardSx, SectionHeader, pressableRowSx } from '../homeUi';
 import { resolveCategoryIcon } from '../../utils/categoryIcon';
 import { resolveCategoryColor } from '../../utils/categoryColor';
 import { openTransactionInModal } from '../../actions/ui/form/bankTransaction';
@@ -64,23 +63,10 @@ export default function HomeRecentActivity () {
 
 	return (
 		<Box sx={{
-			background: T.surf,
-			border: `1px solid ${T.rule}`,
-			borderRadius: '16px',
-			padding: { xs: '16px', md: '20px' },
-			color: T.ink
+			...cardSx(T),
+			padding: { xs: '16px', md: '20px' }
 		}}>
-			<Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ marginBottom: 1.5 }}>
-				<Typography sx={{ ...sDisplay, fontSize: 18, fontWeight: 700, color: T.ink, margin: 0 }}>
-					Recent activity
-					<Box component="span" sx={{ color: T.ink2, fontWeight: 400, fontSize: 13 }}> · 최근 활동</Box>
-				</Typography>
-				<Link to="/transactions" style={{ textDecoration: 'none' }}>
-					<Typography sx={{ fontSize: 12, color: T.acc.bright, fontWeight: 600, cursor: 'pointer' }}>
-						See all →
-					</Typography>
-				</Link>
-			</Stack>
+			<SectionHeader title="Recent activity" ko="최근 활동" to="/transactions" T={T} sx={{ marginBottom: 1.5 }} />
 			{recent.length === 0 && (
 				<Typography sx={{ fontSize: 12, color: T.ink2, textAlign: 'center', py: 3 }}>
 					No recent transactions
@@ -112,10 +98,10 @@ export default function HomeRecentActivity () {
 							gridTemplateColumns: '36px 1fr auto',
 							gap: 1.5,
 							alignItems: 'center',
-							padding: '10px 0',
+							padding: '10px 8px',
+							marginX: '-8px',
 							borderTop: idx === 0 ? 'none' : `1px solid ${T.rule}`,
-							cursor: 'pointer',
-							'&:hover': { background: T.surf2 }
+							...pressableRowSx(T)
 						}}
 					>
 						<Box sx={{

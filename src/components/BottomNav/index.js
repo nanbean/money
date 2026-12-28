@@ -162,6 +162,7 @@ function BottomNav () {
 	return (
 		<Box
 			ref={barRef}
+			data-no-ptr
 			onPointerDown={onPointerDown}
 			onPointerMove={onPointerMove}
 			onPointerUp={onPointerUp}

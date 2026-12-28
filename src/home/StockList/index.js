@@ -11,7 +11,8 @@ import SortMenuButton from '../../components/SortMenuButton';
 import { updateGeneralAction } from '../../actions/couchdbSettingActions';
 
 import useT from '../../hooks/useT';
-import { sDisplay, sMono, fmtCurrency, fmtCurrencyFull, fmtPrice, fmtQty } from '../../utils/designTokens';
+import { sMono, fmtCurrency, fmtCurrencyFull, fmtPrice, fmtQty } from '../../utils/designTokens';
+import { cardSx, SectionHeader, pressableRowSx } from '../homeUi';
 
 const linkStyle = { textDecoration: 'none', color: 'inherit', display: 'block' };
 
@@ -96,17 +97,10 @@ export function StockList () {
 
 	return (
 		<Box sx={{
-			background: T.surf,
-			border: `1px solid ${T.rule}`,
-			borderRadius: '16px',
-			padding: { xs: '16px', md: '20px' },
-			color: T.ink
+			...cardSx(T),
+			padding: { xs: '16px', md: '20px' }
 		}}>
-			<Stack direction="row" justifyContent="space-between" alignItems="baseline" spacing={1} sx={{ marginBottom: 1.5 }}>
-				<Typography sx={{ ...sDisplay, fontSize: 18, fontWeight: 700, color: T.ink, margin: 0 }}>
-					Stock list
-					<Box component="span" sx={{ color: T.ink2, fontWeight: 400, fontSize: 13 }}> · 보유 종목</Box>
-				</Typography>
+			<SectionHeader title="Stock list" ko="보유 종목" T={T} sx={{ marginBottom: 1.5 }} right={(
 				<SortMenuButton
 					value={sortBy}
 					onChange={handleSortChange}
@@ -117,7 +111,7 @@ export function StockList () {
 						{ value: 'return', label: 'Return' }
 					]}
 				/>
-			</Stack>
+			)} />
 
 			{stockList.length === 0 && (
 				<Box sx={{ padding: 3, textAlign: 'center' }}>
@@ -138,11 +132,10 @@ export function StockList () {
 							gridTemplateColumns: '1fr auto',
 							gap: 1.5,
 							alignItems: 'center',
-							padding: '10px 4px',
+							padding: '10px 8px',
+							marginX: '-8px',
 							borderTop: idx === 0 ? 'none' : `1px solid ${T.rule}`,
-							cursor: 'pointer',
-							transition: 'background 0.12s',
-							'&:hover': { background: T.surf2 }
+							...pressableRowSx(T)
 						}}>
 							<Stack direction="row" alignItems="center" spacing={1.25} sx={{ minWidth: 0 }}>
 								<Box sx={{

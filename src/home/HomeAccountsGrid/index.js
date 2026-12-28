@@ -8,7 +8,8 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 
 import useT from '../../hooks/useT';
-import { sDisplay, sMono, fmtCurrency, fmtCurrencyFull } from '../../utils/designTokens';
+import { sMono, fmtCurrency, fmtCurrencyFull } from '../../utils/designTokens';
+import { cardSx, SectionHeader, pressableRowSx } from '../homeUi';
 import { TYPE_ICON_MAP, TYPE_NAME_MAP } from '../../constants';
 import { makeIsInvestmentCash } from '../../utils/investmentCash';
 
@@ -39,11 +40,8 @@ function TypeGroup ({ type, accounts, T, displayCurrency, validRate }) {
 
 	return (
 		<Box sx={{
-			background: T.surf,
-			border: `1px solid ${T.rule}`,
-			borderRadius: '16px',
+			...cardSx(T),
 			padding: { xs: '14px', md: '16px' },
-			color: T.ink,
 			display: 'flex',
 			flexDirection: 'column',
 			minWidth: 0,
@@ -130,11 +128,10 @@ function TypeGroup ({ type, accounts, T, displayCurrency, validRate }) {
 								alignItems="center"
 								spacing={1}
 								sx={{
-									padding: '8px 4px',
+									padding: '8px 6px',
+									marginX: '-6px',
 									borderBottom: idx === accounts.length - 1 ? 'none' : `1px solid ${T.rule}`,
-									cursor: 'pointer',
-									transition: 'background 0.12s',
-									'&:hover': { background: T.surf2 }
+									...pressableRowSx(T)
 								}}
 							>
 								<Typography sx={{
@@ -208,15 +205,14 @@ export default function HomeAccountsGrid () {
 
 	return (
 		<Box sx={{ marginBottom: '32px' }}>
-			<Stack direction="row" justifyContent="space-between" alignItems="baseline" sx={{ margin: '12px 4px' }}>
-				<Typography sx={{ ...sDisplay, fontSize: 22, fontWeight: 700, color: T.ink, margin: 0 }}>
-					Accounts
-					<Box component="span" sx={{ color: T.ink2, fontWeight: 400 }}> · 계좌</Box>
-				</Typography>
-				<Typography sx={{ fontSize: 12, color: T.ink2 }}>
-					{grouped.total} accounts · {grouped.ordered.length} types
-				</Typography>
-			</Stack>
+			<SectionHeader
+				title="Accounts"
+				ko="계좌"
+				size="section"
+				right={`${grouped.total} accounts · ${grouped.ordered.length} types`}
+				T={T}
+				sx={{ margin: '12px 4px' }}
+			/>
 			<Box sx={{
 				columnCount: { xs: 1, md: 2, lg: 3 },
 				columnGap: '16px'

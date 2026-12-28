@@ -7,7 +7,8 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 
 import useT from '../../hooks/useT';
-import { sDisplay, sMono, labelStyle, fmtCurrency } from '../../utils/designTokens';
+import { sDisplay, sMono, fmtCurrency } from '../../utils/designTokens';
+import { cardSx, SectionHeader } from '../homeUi';
 import { isInternalTransfer } from '../../utils/expense';
 
 const PALETTE = ['#818cf8', '#f59e0b', '#34d399', '#f472b6', '#22d3ee', '#a78bfa', '#fb7185', '#facc15'];
@@ -46,7 +47,6 @@ function Donut ({ data, total, T, currency }) {
 
 export default function HomeWeeklySpend () {
 	const T = useT();
-	const lab = labelStyle(T);
 
 	const accountList = useSelector((state) => state.accountList);
 	const weeklyTransactions = useSelector((state) => state.weeklyTransactions || []);
@@ -84,14 +84,11 @@ export default function HomeWeeklySpend () {
 
 	return (
 		<Box sx={{
-			background: T.surf,
-			border: `1px solid ${T.rule}`,
-			borderRadius: '16px',
+			...cardSx(T),
 			padding: { xs: '16px', md: '20px' },
-			color: T.ink,
 			minHeight: 180
 		}}>
-			<Typography sx={lab}>Where it went · this week</Typography>
+			<SectionHeader title="This week" ko="이번 주 지출" to="/spending" T={T} />
 			<Stack direction="row" alignItems="center" spacing={2} sx={{ mt: 1.75 }}>
 				<Donut data={rows} total={total} T={T} currency={currency}/>
 				<Stack spacing={0.5} sx={{ flex: 1, minWidth: 0 }}>

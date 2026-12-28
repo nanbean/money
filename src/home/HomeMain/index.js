@@ -1,12 +1,15 @@
-import React, { useEffect, useState } from 'react';
-import { useDispatch } from 'react-redux';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import moment from 'moment-timezone';
 
 import Box from '@mui/material/Box';
 
 import Layout from '../../components/Layout';
 import useT from '../../hooks/useT';
+import useMobile from '../../hooks/useMobile';
+import usePullToRefresh from '../../hooks/usePullToRefresh';
 
+import { PullIndicator } from '../HomeTopBar';
 import HomeHero from '../HomeHero';
 import HomeCashFlow from '../HomeCashFlow';
 import HomeWeeklySpend from '../HomeWeeklySpend';
@@ -17,6 +20,7 @@ import StockList from '../StockList';
 import WeeklyRecap, { getISOWeekKey, DISMISS_KEY } from '../WeeklyRecap';
 
 import { getWeeklyTransactionsAction } from '../../actions/couchdbActions';
+import { updateInvestmentPriceAction } from '../../actions/priceActions';
 
 // 미국 금요일 시간외 거래 마감(17:00 PT) ~ 한국 월요일 장 시작(KST 09:00)
 const computeShowWeeklyRecap = () => {
@@ -32,6 +36,17 @@ const showWeeklyRecapDay = computeShowWeeklyRecap();
 export function HomeMain () {
 	const dispatch = useDispatch();
 	const T = useT();
+	const isMobile = useMobile();
+	const username = useSelector((state) => state.username);
+
+	// 모바일은 Refresh 버튼 대신 맨 위에서 당겨 시세를 새로고침한다
+	const onPullRefresh = useCallback(async () => {
+		await Promise.all([
+			username ? dispatch(updateInvestmentPriceAction()) : null,
+			dispatch(getWeeklyTransactionsAction())
+		]);
+	}, [dispatch, username]);
+	const { pull, refreshing } = usePullToRefresh(onPullRefresh, isMobile);
 
 	const [weeklyRecapDismissed, setWeeklyRecapDismissed] = useState(
 		() => localStorage.getItem(DISMISS_KEY) === getISOWeekKey()
@@ -57,6 +72,7 @@ export function HomeMain () {
 				padding: { xs: '16px 16px 32px', md: '24px 32px 60px' },
 				minHeight: '100vh'
 			}}>
+				{isMobile && <PullIndicator pull={pull} refreshing={refreshing} T={T} />}
 				<HomeHero />
 
 				{showWeeklyRecap && (

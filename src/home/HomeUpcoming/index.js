@@ -7,7 +7,8 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 
 import useT from '../../hooks/useT';
-import { sDisplay, sMono, labelStyle, fmtCurrency, fmtCurrencyFull } from '../../utils/designTokens';
+import { sDisplay, sMono, fmtCurrency, fmtCurrencyFull } from '../../utils/designTokens';
+import { cardSx, SectionHeader, pressableRowSx } from '../homeUi';
 import { openTransactionInModal } from '../../actions/ui/form/bankTransaction';
 import { isInternalTransferCategory } from '../../utils/expense';
 import { isPaymentStarted } from '../../setting/PaymentList/paymentPaid';
@@ -30,7 +31,6 @@ const isPaidFromTransactions = (payment, allAccountsTransactions) => {
 
 export default function HomeUpcoming () {
 	const T = useT();
-	const lab = labelStyle(T);
 	const dispatch = useDispatch();
 
 	const allAccountsTransactions = useSelector((state) => state.allAccountsTransactions);
@@ -86,23 +86,13 @@ export default function HomeUpcoming () {
 
 	return (
 		<Box sx={{
-			background: T.surf,
-			border: `1px solid ${T.rule}`,
-			borderRadius: '16px',
+			...cardSx(T),
 			padding: { xs: '16px', md: '20px' },
-			color: T.ink,
 			minHeight: 180,
 			display: 'flex',
 			flexDirection: 'column'
 		}}>
-			<Stack direction="row" alignItems="center">
-				<Typography sx={lab}>
-					Upcoming · 예정
-					{items.length > 0 && (
-						<Box component="span" sx={{ ml: 0.75, color: T.ink2, fontWeight: 500 }}>{items.length}건</Box>
-					)}
-				</Typography>
-			</Stack>
+			<SectionHeader title="Upcoming" ko="예정" right={items.length > 0 ? `${items.length}건` : null} T={T} />
 			{items.length > 0 && (
 				<Stack direction="row" spacing={1.25} sx={{ ...sMono, fontSize: 11, color: T.ink2, whiteSpace: 'nowrap', mt: 0.5 }}>
 					{totals.expense !== 0 && (
@@ -165,10 +155,10 @@ export default function HomeUpcoming () {
 									gridTemplateColumns: '40px 1fr auto',
 									alignItems: 'center',
 									gap: 1.5,
-									padding: '10px 0',
+									padding: '10px 8px',
+									marginX: '-8px',
 									borderTop: idx === 0 ? 'none' : `1px solid ${T.rule}`,
-									cursor: 'pointer',
-									'&:hover': { background: T.surf2 }
+									...pressableRowSx(T)
 								}}
 							>
 								<Box title={overdue ? '날짜 지남 · 미납' : undefined} sx={{

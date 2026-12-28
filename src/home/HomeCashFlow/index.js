@@ -7,7 +7,9 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 
 import useT from '../../hooks/useT';
-import { sDisplay, sMono, labelStyle, fmtCurrency } from '../../utils/designTokens';
+import useCountUp from '../../hooks/useCountUp';
+import { sDisplay, sMono, fmtCurrency } from '../../utils/designTokens';
+import { cardSx, SectionHeader } from '../homeUi';
 import { NON_EXPENSE_CATEGORY, NON_INCOME_CATEGORY } from '../../constants';
 import { flattenTransactionRows, isLivingExpenseExempt } from '../../utils/expense';
 import { projectMonthEnd, buildSpendProfile, projectRecurringRemaining } from '../../utils/monthProjection';
@@ -15,7 +17,6 @@ import { projectMonthEnd, buildSpendProfile, projectRecurringRemaining } from '.
 
 export default function HomeCashFlow () {
 	const T = useT();
-	const lab = labelStyle(T);
 
 	const accountList = useSelector((state) => state.accountList);
 	const allAccountsTransactions = useSelector((state) => state.allAccountsTransactions);
@@ -105,6 +106,7 @@ export default function HomeCashFlow () {
 	// 크게 흔들리고 월말이 되어야 의미가 생긴다.
 	const net = cf.expectedIncome - cf.expectedOutflow;
 	const netSoFar = cf.income - cf.outflow;
+	const netShown = useCountUp(net);
 	const netColor = net >= 0 ? T.pos : T.neg;
 	const signed = (v) => `${v >= 0 ? '+' : '−'}${fmtCurrency(Math.abs(v), currency)}`;
 	const incomePct = cf.expectedIncome > 0 ? Math.min(100, (cf.income / cf.expectedIncome) * 100) : 0;
@@ -115,20 +117,14 @@ export default function HomeCashFlow () {
 
 	return (
 		<Box sx={{
-			background: T.surf,
-			border: `1px solid ${T.rule}`,
-			borderRadius: '16px',
+			...cardSx(T),
 			padding: { xs: '16px', md: '20px' },
-			color: T.ink,
 			minHeight: 180
 		}}>
-			<Stack direction="row" justifyContent="space-between" alignItems="center">
-				<Typography sx={lab}>{cf.monthLabel} cash flow · 현금 흐름</Typography>
-				<Typography sx={{ fontSize: 11, color: T.ink2 }}>{cf.daysIn} days in</Typography>
-			</Stack>
+			<SectionHeader title={`${cf.monthLabel} cash flow`} ko="현금 흐름" right={`${cf.daysIn} days in`} T={T} />
 			<Stack direction="row" alignItems="baseline" spacing={1} sx={{ mt: 1.75 }}>
 				<Typography sx={{ ...sDisplay, fontSize: { xs: 28, md: 36 }, fontWeight: 700, color: netColor }}>
-					{signed(net)}
+					{signed(netShown)}
 				</Typography>
 				<Typography sx={{ fontSize: 13, color: T.ink2 }}>{net >= 0 ? 'net saved' : 'net spent'} · 월말 예상</Typography>
 			</Stack>
