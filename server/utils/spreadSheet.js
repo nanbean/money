@@ -210,6 +210,22 @@ exports.getLifetimeFlowList = async (accounts) => {
 	syncDebt(loanDebtRow, '토지주택대출');
 	syncDebt(teacherDebtRow, '교직원공제회대출');
 
+	// 주택융자금 상환 원금(A열, B열 라벨 '주택융자금원금'). 상환 행이 이 값을 10년에 나눠 갚는다.
+	// 예전에는 상환 수식이 $B$67(첫 해 잔액)을 봤는데, 새해에 B열을 지우면 #REF! 가 나서
+	// A열로 옮겼다(2026-12-28). B67 이 위 syncDebt 로 장부를 따라가던 동작을 잃지 않도록
+	// 상환이 시작되기 전에는 이 칸도 장부 잔액으로 맞춘다(중도상환 반영). 상환이 시작된
+	// 뒤에는 고정한다 — 줄어든 잔액을 다시 10으로 나누면 상환액이 해마다 바뀐다.
+	const principalRow = bColumn.findIndex(i => i === '주택융자금원금') + 1;
+	if (principalRow > 0 && loanRepayRow > 0) {
+		const loanAccount = accountMap['토지주택대출'];
+		const firstYearRepay = firstSheet.getCellByA1(`B${loanRepayRow}`).value;
+		const repayStarted = typeof firstYearRepay === 'number' && firstYearRepay !== 0;
+		if (!repayStarted && loanAccount && loanAccount.type === 'Oth L'
+			&& typeof loanAccount.balance === 'number' && !isNaN(loanAccount.balance)) {
+			firstSheet.getCellByA1(`A${principalRow}`).value = Math.min(0, loanAccount.balance);
+		}
+	}
+
 	// 주택융자금(투자) B열: USStock 계좌 현재 잔액으로 업데이트
 	if (loanInvestRow > 0) {
 		const usStockAccount = accounts.find(a => a.name === 'USStock');
