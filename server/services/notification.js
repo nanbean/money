@@ -1436,8 +1436,11 @@ const isAdvertisement = (text) =>
 //
 // 판정을 넓게 잡아 둔 건 의도다 — 금액이 있다고 잘못 보면 ⚠️ 가 남을 뿐이고,
 // 없다고 잘못 보면 거래를 조용히 잃는다.
+//
+// 단, 소수점 숫자 뒤에 '%' 가 오면 금리다. 2026-12-29 BoA 앱의 프로모션
+// 'Get a boosted 5.25% APY for 90 days' 가 금액으로 판정돼 ⚠️ 가 떴다.
 const hasMonetaryAmount = (text) =>
-	/[\d,]+\s*원|[$￦€£]\s*[\d,]+|[\d,]+\.\d{2}/.test(String(text || ''));
+	/[\d,]+\s*원|[$￦€£]\s*[\d,]+|[\d,]+\.\d{2}(?!\d|\s*%)/.test(String(text || ''));
 
 // 폰 자동화가 보내는 필드 이름이 'packagaName' 인 경우가 있다 (iOS Amex).
 // 서버는 packageName 이 없다고 보고 본문을 통째로 버렸고, 거래가 조용히 사라졌다.

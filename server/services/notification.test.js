@@ -527,7 +527,9 @@ describe('notification service', () => {
 				const NOTICES = [
 					['행운박스 이용안내', 'ios.lottecard', '행운박스 이용안내\n쿠팡 행운박스 참여가 완료되었습니다.'],
 					['모바일교환권 안내', 'ios.lottecard', '오은미님, 7월 행운박스 모바일교환권 보내드려요.\n참여하신 이벤트: 26년 7월 쿠팡 행운박스 리워드\r\n내가 받은 모바일교환권 확인하기'],
-					['숫자만 있는 안내', 'ios.KBPay', 'KB Pay 앱 업데이트 안내\n버전 26.9 배포']
+					['숫자만 있는 안내', 'ios.KBPay', 'KB Pay 앱 업데이트 안내\n버전 26.9 배포'],
+					// 2026-12-29 실측. 5.25% 의 소수점이 금액으로 판정돼 ⚠️ 가 떴다.
+					['금리 프로모션', 'ios.Banking', 'Get a boosted 5.25% APY for 90 days\nSet up direct deposit by Feb 26, 2027 to boost your Checking and Savings.']
 				];
 
 				test.each(NOTICES)('%s 는 거래를 만들지 않는다', async (_label, packageName, text) => {
