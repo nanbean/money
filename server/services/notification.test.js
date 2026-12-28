@@ -1400,6 +1400,58 @@ describe('notification service', () => {
 			// iOS NH Pay. 급여계좌로 기록한다 — SMS 로 오는 같은 카드(6*4*)와 같다.
 			//
 			// 줄바꿈으로 오는지 공백으로 오는지 확실하지 않아 둘 다 받는다.
+			describe('카카오톡 삼성카드', () => {
+				const ss = (text) => ({ packageName: 'ios.KakaoTalk.SamsungCard', title: 'SansungCard', text });
+				// 2026-12-27 실측. 파서가 없어 'Failed to find parser' ⚠️ 가 떴다.
+				const REAL = '삼성카드\n삼성카드 김*심님 전자상거래이용\n12/27 08:18 에스케이플래 7,500원';
+
+				it('이용 알림을 급여계좌로 기록한다', async () => {
+					// Act
+					await addTransaction(ss(REAL));
+
+					// Assert
+					expect(transactionService.addTransaction.mock.calls[0][0]).toMatchObject({
+						date: moment('12/27', 'MM/DD').format('YYYY-MM-DD'),
+						amount: -7500,
+						payee: '에스케이플래',
+						accountId: 'account:Bank:급여계좌'
+					});
+					expect(messaging.sendNotification).not.toHaveBeenCalledWith('⚠️ Transaction', 'Failed to find parser', 'receipt');
+				});
+
+				it('상호에 공백이 있어도 금액 앞까지를 상호로 읽는다', async () => {
+					// Act
+					await addTransaction(ss('삼성카드\n삼성카드 김*심님 일시불승인\n12/27 12:03 스타벅스 강남점 12,300원'));
+
+					// Assert
+					expect(transactionService.addTransaction.mock.calls[0][0]).toMatchObject({
+						amount: -12300,
+						payee: '스타벅스 강남점'
+					});
+				});
+
+				it('취소는 원장을 건드리지 않고 후보만 알린다', async () => {
+					// Arrange
+					transactionService.getAllTransactions.mockResolvedValue([]);
+
+					// Act
+					await addTransaction(ss('삼성카드\n삼성카드 김*심님 승인취소\n12/27 08:18 에스케이플래 7,500원'));
+
+					// Assert
+					expect(transactionService.addTransaction).not.toHaveBeenCalled();
+					expect(messaging.sendNotification.mock.calls[0][0]).toBe('🔁 취소 확인 필요');
+				});
+
+				it('금액 줄이 없는 안내문은 잡지 않는다', async () => {
+					// Act
+					await addTransaction(ss('삼성카드\n[삼성카드] 결제일 안내\n\n김*심회원님 이번 달 결제일은 12/30입니다.'));
+
+					// Assert
+					expect(transactionService.addTransaction).not.toHaveBeenCalled();
+					expect(messaging.sendNotification).not.toHaveBeenCalled();
+				});
+			});
+
 			describe('iOS NH Pay', () => {
 				const nh = (text) => ({ packageName: 'ios.NHPay', text });
 				// 2026-09-03 실측. 앱 이름 줄이 앞에 붙고 이후 줄은 \r\n 이며

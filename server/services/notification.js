@@ -354,6 +354,9 @@ const ROBINHOOD_NON_TRANSACTION_TITLES = [
 const isRobinhoodNonTransaction = (title) =>
 	ROBINHOOD_NON_TRANSACTION_TITLES.some((t) => title.startsWith(t));
 
+// 카카오톡 삼성카드 금액 줄: '12/27 08:18 에스케이플래 7,500원'. 상호에 공백이 들어갈 수 있다.
+const SAMSUNG_KAKAO_LINE = /(\d{2}\/\d{2})\s+\d{1,2}:\d{2}\s+(.+?)\s+([\d,]+)원/;
+
 const parsers = [
 	{
 		// 카드사를 가리지 않는 취소 안전망. 승인취소를 거래로 만들지 않는다.
@@ -362,7 +365,7 @@ const parsers = [
 		// 후보를 알릴 수 있으므로 그쪽에 양보한다. 여기서 먼저 잡으면 그 정보가
 		// 통째로 버려지고 ⚠️ 만 남는다 — 롯데카드 '승인취소' 가 실제로 그랬다.
 		matcher: (body) =>
-			body.text.match(/승인취소/g) && !/^ios\.lottecard$/i.test(body.packageName || ''),
+			body.text.match(/승인취소/g) && !/^ios\.(lottecard|KakaoTalk\.SamsungCard)$/i.test(body.packageName || ''),
 		parser: () => ({})
 	},
 	{
@@ -1120,6 +1123,56 @@ const parsers = [
 				};
 			}
 			return { account: 'BoA', transaction };
+		}
+	},
+	{
+		// 카카오톡으로 오는 삼성카드(신용) 이용 알림. 급여계좌로 기록한다 — 앱의
+		// 삼성카드 계좌는 닫았고 남은 정기결제만 이 카드로 나간다 (2026-12-27 사용자 결정).
+		//
+		//   '삼성카드\n삼성카드 김*심님 전자상거래이용\n12/27 08:18 에스케이플래 7,500원'
+		//
+		// 같은 채널로 포인트 소멸 안내·광고도 오므로 '<MM/DD> <HH:mm> <상호> <금액>원'
+		// 줄이 있을 때만 잡는다. 체크카드('삼성체크')는 아래 기존 파서(생활비카드)에 맡긴다.
+		matcher: (body) => /^ios\.KakaoTalk\.SamsungCard$/i.test(body.packageName)
+			&& !/삼성체크/.test(body.text)
+			&& SAMSUNG_KAKAO_LINE.test(body.text),
+		parser: (body) => {
+			const m = body.text.match(SAMSUNG_KAKAO_LINE);
+			if (!m) return {};
+			const [, dateText, payee, amountText] = m;
+			const amount = parseInt(amountText.replace(/[^0-9]/g, ''), 10);
+			if (!amount) return {};
+
+			// 상태는 금액 줄 앞에서 찾는다 ('전자상거래이용', '일시불승인', '승인취소' 등).
+			const head = body.text.slice(0, m.index);
+			if (/취소/.test(head)) {
+				// 이용일은 지난 날짜다. 연초에 지난해 12월 이용건 취소가 오면 한 해를 뺀다.
+				const used = moment(dateText, 'MM/DD');
+				if (used.diff(moment(), 'days') > 180) used.subtract(1, 'year');
+				return {
+					options: {
+						cancellation: {
+							account: '급여계좌',
+							merchant: payee.trim(),
+							usedDate: used.format('YYYY-MM-DD'),
+							amount,
+							kind: '취소'
+						}
+					}
+				};
+			}
+			// 거절·한도초과는 원장에 없는 거래다
+			if (/거절|한도|불가/.test(head)) return { options: { ignored: 'declined' } };
+
+			return {
+				account: '급여계좌',
+				transaction: {
+					date: moment(dateText, 'MM/DD').format('YYYY-MM-DD'),
+					amount: amount * -1,
+					payee: payee.trim(),
+					category: '분류없음'
+				}
+			};
 		}
 	},
 	{
