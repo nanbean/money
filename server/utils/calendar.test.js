@@ -195,6 +195,13 @@ describe('getKrxHolidays', () => {
 		['2027-09-14', '2027-09-15', '2027-09-16'].forEach(d => expect(getKrxHolidays(2027)).toContain(d));
 	});
 
+	test('연말 휴장일은 그해 마지막 평일이다', () => {
+		expect(getKrxHolidays(2026)).toContain('2026-12-31'); // 목
+		expect(getKrxHolidays(2022)).toContain('2022-12-30'); // 12/31 토 → 금
+		expect(getKrxHolidays(2023)).toContain('2023-12-29'); // 12/31 일 → 금
+		expect(getKrxHolidays(2023)).not.toContain('2023-12-31');
+	});
+
 	test('부처님오신날(음력 4/8)이 포함된다', () => {
 		expect(getKrxHolidays(2026)).toContain('2026-05-24'); // 일
 		expect(getKrxHolidays(2027)).toContain('2027-05-13'); // 목

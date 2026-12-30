@@ -72,6 +72,13 @@ const getKrxHolidays = (year) => {
 		for (let i = 0; i < clashes; i++) cursor = addSubstituteAfter(cursor);
 	}
 
+	// 연말 휴장일. 공휴일은 아니지만 KRX 는 매년 마지막 평일에 장을 열지 않는다.
+	// 12/31 이 주말이면 그 앞 평일이 휴장이다 (2022-12-30 금, 2023-12-29 금).
+	// 빠져 있어서 2026-12-31 에 장이 닫혔는데도 15:30 정기 갱신이 돌았다.
+	const yearEnd = seoul('12-31');
+	while (isWeekend(yearEnd)) yearEnd.subtract(1, 'day');
+	holidays.add(fmt(yearEnd));
+
 	return [...holidays].sort();
 };
 
