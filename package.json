@@ -62,6 +62,7 @@
     "start": "HTTPS=true react-scripts start",
     "start:server": "NODE_ENV=development node server",
     "build": "react-scripts build",
+    "planner:rollover": "node server/scripts/plannerYearRollover.js",
     "lint": "eslint",
     "test": "react-scripts test --env=jsdom",
     "test:server": "jest --config jest.server.config.js --detectOpenHandles",
